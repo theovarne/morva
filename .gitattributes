@@ -1,0 +1,4 @@
+# Build output contains upstream template-string whitespace; keep it intact.
+dist/assets/app.js linguist-generated=true -whitespace
+dist/assets/crypto-worker.js linguist-generated=true -whitespace
+dist/assets/*.LEGAL.txt linguist-generated=true
