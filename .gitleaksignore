@@ -1,0 +1,4 @@
+# Public, fixed idempotency identifier in a local registry regression test.
+# This test-only submission label is not a credential, secret key, or token.
+# Ignore only this exact historical finding; retain all rules and path scans.
+94154ad9605d3b49a14e901643ced0f3af2a34ed:tests/quantum-server.mjs:generic-api-key:76

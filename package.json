@@ -1,22 +1,47 @@
 {
-  "name": "morva",
+  "name": "milono",
   "version": "0.1.0",
   "private": true,
-  "description": "MORVA is an experimental cryptographic organism. Form changes. Identity remains.",
+  "description": "MILONO Quantum Life Archive: traceable public bodies and post-quantum signed archives.",
   "license": "MIT",
   "homepage": "https://milono.xyz/",
-  "repository": { "type": "git", "url": "https://github.com/theovarne/morva.git" },
-  "bugs": { "url": "https://github.com/theovarne/morva/issues" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theovarne/morva.git"
+  },
+  "bugs": {
+    "url": "https://github.com/theovarne/morva/issues"
+  },
   "scripts": {
-    "build": "node scripts/validate.mjs",
-    "check": "node scripts/validate.mjs",
-    "test": "playwright test",
-    "dev": "node scripts/serve.mjs"
+    "build": "node scripts/build-quantum.mjs",
+    "check": "node scripts/validate-quantum.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "npm run test:unit && npm run test:browser",
+    "test:unit": "node --test tests/quantum-client.mjs tests/quantum-protocol.mjs tests/quantum-server*.mjs tests/quantum-wallet*.mjs",
+    "test:browser": "playwright test",
+    "references:generate": "node scripts/generate-reference-archives.mjs",
+    "test:interop": "node --test tests/quantum-interop.mjs",
+    "test:ci": "npm run test:unit && npm run test:browser",
+    "test:acceptance": "npm run test:unit && npm run test:interop && npm run test:browser"
   },
   "engines": {
-    "node": ">=20.11"
+    "node": "24.x"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.63.0",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1",
+    "@solana/web3.js": "1.98.4",
+    "@wallet-standard/app": "1.1.0",
+    "buffer": "6.0.3",
+    "canonicalize": "2.1.0"
+  },
+  "type": "module",
+  "overrides": {
+    "rpc-websockets": "9.3.8"
   }
 }

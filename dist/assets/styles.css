@@ -807,3 +807,50 @@ button.comparison-matrix-row:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* Quantum Life Archive: the original column, palette and canvas geometry remain. */
+[hidden] { display: none !important; }
+.official-x { gap: 5px; font-family: var(--mono); font-size: 12px; }
+.eyebrow { margin: 0 0 12px !important; font: 10px var(--mono) !important; letter-spacing: 1.4px !important; color: var(--muted) !important; }
+.archive-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; }
+.hero-actions { margin-top: 24px; }
+.lab-button.primary { color: #000; background: var(--text); border-color: var(--text); }
+.lab-button:disabled { opacity: .4; cursor: not-allowed; }
+.operation-status { font: 11px/1.6 var(--mono) !important; color: var(--muted) !important; min-height: 2em; margin: 16px 0 !important; overflow-wrap: anywhere; }
+dd, .trace-inspector, .archive-list, .chamber-message { overflow-wrap: anywhere; min-width: 0; }
+.quantum-trace { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.quantum-trace .trace-node { width: auto; min-width: 0; padding: 12px; text-align: left; }
+.quantum-trace .trace-node small { overflow-wrap: anywhere; }
+.quantum-checks { display: block; margin: 20px 0; padding: 0; list-style: none; }
+.quantum-checks li { padding: 9px 0; border-bottom: 1px solid var(--line); font: 11px/1.5 var(--mono); }
+.quantum-checks li::before { display: none; }
+.quantum-checks [data-status="pass"] { color: var(--text); }
+.quantum-checks [data-status="fail"] { color: var(--code); }
+.quantum-checks [data-status="not_checked"] { color: var(--muted); }
+.key-controls { margin: 24px 0; padding: 16px 0; border-block: 1px solid var(--line); }
+.key-controls summary { cursor: pointer; font: 11px var(--mono); color: var(--text); }
+.archive-list button { display: block; width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid var(--line); padding: 12px 0; font: 10px/1.6 var(--mono); overflow-wrap: anywhere; }
+.archive-list button[aria-current="true"] { color: var(--code); }
+.specimen-tabs { flex-wrap: wrap; }
+.specimen-tabs button { min-width: 0; flex: 1; }
+.dialog-close, .wallet-close { margin-left: auto; }
+dialog { color: var(--text); background: var(--bg); border: 1px solid var(--line2); width: min(460px,calc(100vw - 40px)); padding: 24px; box-sizing: border-box; max-height: calc(100dvh - 40px); overflow-y: auto; }
+dialog::backdrop { background: rgba(0,0,0,.82); }
+dialog label { display: block; margin: 18px 0 8px; font: 11px var(--mono); }
+dialog input[type="password"] { width: 100%; box-sizing: border-box; border: 1px solid var(--line2); background: var(--milono-surface); color: var(--text); padding: 12px; font: 14px var(--mono); }
+dialog .save-consent { display: flex; gap: 9px; align-items: flex-start; line-height: 1.5; }
+dialog .save-consent input { accent-color: var(--code); }
+.ca .addr { overflow-wrap: anywhere; }
+body[data-lifecycle="TUN"] .logo img { opacity: .6; transform: scale(.94); }
+.logo img { transition: opacity .7s, transform .7s; }
+@media (max-width:560px) { .hero-actions .lab-button { flex: 1 0 auto; } .quantum-trace { gap: 6px; } .quantum-trace .trace-node { width:auto; padding:10px 7px; } dialog { padding:18px; } }
+@media (prefers-reduced-motion:reduce) { .logo img { transition:none; } html { scroll-behavior:auto; } }
+
+.intro .module-meta { font: 10px/1.7 var(--mono) !important; color: var(--muted) !important; letter-spacing: .6px; margin: 14px 0 0; }
+
+#checkpoint-target { overflow-wrap: anywhere; min-width: 0; }
+
+/* Keep record cards readable while retaining the original link inspectors. */
+.ledger-strip { display:flex; gap:5px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin; }
+.ledger-block, .ledger-block:nth-child(-n+2) { display:block; flex:0 0 112px; scroll-snap-align:start; }
+.ledger-link { flex:0 0 12px; }
