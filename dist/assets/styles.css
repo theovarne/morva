@@ -849,3 +849,8 @@ body[data-lifecycle="TUN"] .logo img { opacity: .6; transform: scale(.94); }
 .intro .module-meta { font: 10px/1.7 var(--mono) !important; color: var(--muted) !important; letter-spacing: .6px; margin: 14px 0 0; }
 
 #checkpoint-target { overflow-wrap: anywhere; min-width: 0; }
+
+/* Keep record cards readable while retaining the original link inspectors. */
+.ledger-strip { display:flex; gap:5px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin; }
+.ledger-block, .ledger-block:nth-child(-n+2) { display:block; flex:0 0 112px; scroll-snap-align:start; }
+.ledger-link { flex:0 0 12px; }

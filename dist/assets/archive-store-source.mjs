@@ -433,6 +433,8 @@ export class ArchiveController extends EventTarget {
     return this.task(async () => {
       const item = this.current;
       if (!item || item.reference || item.pending || item.draft || item.uncertain || item.saveUnconfirmed || item.registeredHead?.record_hash !== item.archive.records.at(-1).record_hash) throw new Error('Open a synchronized registered archive you own before anchoring.');
+      const owner = item.archive.ownership_proofs[0]?.payload.wallet;
+      if (!owner || this.wallet.getState().address !== owner) throw new Error('Connect the Solana wallet bound to this specimen before anchoring.');
       this.emit('Review the devnet memo transaction in your wallet…');
       const record = recordHash ? item.archive.records.find(entry => entry.record_hash === recordHash) : item.archive.records.at(-1);
       if (!record) throw new Error('Choose a signed record from this registered archive.');

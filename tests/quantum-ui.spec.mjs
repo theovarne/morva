@@ -81,6 +81,19 @@ async function ready(page) {
   await expect(page.locator('#status-registry')).toHaveText('Available');
   await expect(page.locator('#operation-status')).not.toContainText('Opening');
 }
+async function captureReference(page, view) {
+  // Offscreen canvases deliberately pause. Draw the actual reference body once
+  // while visible, then retain that real bitmap in the full-page comparison.
+  await page.locator('#body-canvas').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('#body-canvas').evaluate(canvas => {
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let index = 3; index < pixels.length; index += 4) if (pixels[index] !== 0) return true;
+    return false;
+  })).toBe(true);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/quantum-after-${view}.png`, import.meta.url)) });
+  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/quantum-after-${view}-full.png`, import.meta.url)), fullPage: true });
+}
 async function connect(page) {
   await page.locator('#connect-wallet').click();
   await expect(page.locator('#wallet-dialog')).toBeVisible();
@@ -113,8 +126,7 @@ async function downloadJSON(page, button, testInfo, fileName) {
 
 test('reference archive, public-only API, genome/canvas/terminal and rejected tamper copy', async ({ page }) => {
   const errors = captureErrors(page); await ready(page);
-  await page.screenshot({ path: fileURLToPath(new URL('../../../outputs/quantum-after-desktop.png', import.meta.url)) });
-  await page.screenshot({ path: fileURLToPath(new URL('../../../outputs/quantum-after-desktop-full.png', import.meta.url)), fullPage: true });
+  await captureReference(page, 'desktop');
   await expect(page).toHaveTitle(/MILONO/);
   await expect(page.locator('.brand')).toHaveText(/milono/i);
   await expect(page.locator('#contract-address')).toBeEmpty();
@@ -125,6 +137,11 @@ test('reference archive, public-only API, genome/canvas/terminal and rejected ta
   expect(publicState.state.reference).toBe(true);
   expect(publicState.archive.records.map(record => record.payload.record_type)).toEqual(['GENESIS', 'TUN', 'WAKE']);
   expect(JSON.stringify(publicState)).not.toMatch(/secret_key|private_key|password|passphrase/i);
+  await expect(page.locator('#ledger-strip .ledger-block')).toHaveCount(3);
+  expect(await page.locator('#ledger-strip .ledger-block').evaluateAll(cards => cards.every(card => card.getBoundingClientRect().width >= 100))).toBe(true);
+  await page.getByRole('button', { name: 'Inspect signed link 0 to 1', exact: true }).click();
+  await expect(page.locator('#transition-current')).toHaveText(publicState.archive.records[1].record_hash);
+  await expect(page.locator('#transition-previous')).toHaveText(publicState.archive.records[0].record_hash);
   await page.locator('#body-canvas').scrollIntoViewIfNeeded();
   const before = await page.locator('#body-canvas').evaluate(canvas => canvas.toDataURL());
   await expect.poll(() => page.locator('#body-canvas').evaluate(canvas => canvas.toDataURL())).not.toBe(before);
@@ -259,8 +276,7 @@ test('rejected ownership preserves an encrypted draft and retries the same birth
 test('375px mobile reference remains usable without overflow and honors reduced motion', async ({ page }, testInfo) => {
   const errors = captureErrors(page);
   await page.setViewportSize({ width: 375, height: 900 }); await page.emulateMedia({ reducedMotion: 'reduce' }); await ready(page);
-  await page.screenshot({ path: fileURLToPath(new URL('../../../outputs/quantum-after-mobile.png', import.meta.url)) });
-  await page.screenshot({ path: fileURLToPath(new URL('../../../outputs/quantum-after-mobile-full.png', import.meta.url)), fullPage: true });
+  await captureReference(page, 'mobile');
   const layout = await page.evaluate(() => {
     const boxes = [...document.querySelectorAll('body *')].map(node => { const rect = node.getBoundingClientRect(), style = getComputedStyle(node); return { node: node.tagName, id: node.id, className: typeof node.className === 'string' ? node.className : '', width: rect.width, right: rect.right, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth, overflowX: style.overflowX }; }).filter(node => node.right > innerWidth + 1 || node.overflowX === 'visible' && node.scrollWidth > node.clientWidth + 1).slice(0, 20);
     const text = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

@@ -266,7 +266,7 @@ test('text key-backup restoration retains original text and exports it without d
   assert.equal(typeof JSON.parse(await captured.text()), 'object');
 });
 
-test('draft, unknown, unsaved or unsynchronized records cannot invoke wallet checkpoint signing', async () => {
+test('draft, unknown, unsaved, unsynchronized or other-owner records cannot invoke wallet checkpoint signing', async () => {
   for (const itemOverrides of [
     { draft: true }, { registeredHead: undefined }, { uncertain: true }, { saveUnconfirmed: true },
     { registeredHead: { record_hash: HASH.TUN } }, { pending: { op: 'event', request: { record: TUN } } },
@@ -277,6 +277,14 @@ test('draft, unknown, unsaved or unsynchronized records cannot invoke wallet che
     assert.equal(h.apiCalls.filter(call => call.op === 'checkpoint').length, 0);
     assert.equal(h.controller.busy, false);
   }
+  const h = setup();
+  h.controller.current.archive.ownership_proofs = [{ payload: { wallet: '11111111111111111111111111111112' } }];
+  assert.notEqual(h.controller.wallet.getState().address, h.controller.current.archive.ownership_proofs[0].payload.wallet);
+  await assert.rejects(h.controller.anchor(), /wallet bound to this specimen/);
+  assert.equal(h.walletCalls.filter(call => call.method === 'checkpoint').length, 0);
+  assert.equal(h.apiCalls.filter(call => call.op === 'checkpoint').length, 0);
+  assert.equal(h.db.puts.length, 0);
+  assert.equal(h.controller.busy, false);
 });
 
 test('a public reference checkpoint can be freshly verified without wallet, registry POST or persistence', async () => {

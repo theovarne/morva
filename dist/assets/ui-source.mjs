@@ -62,9 +62,13 @@ function renderLedger(archive) {
   const signature=archive.records.map(record=>record.record_hash).join('');
   if(strip.dataset.records!==signature){
     strip.dataset.records=signature;
-    strip.replaceChildren(...archive.records.map((record,index)=>{const button=document.createElement('button');button.type='button';button.className='ledger-block';button.textContent=`#${record.payload.sequence} ${record.payload.record_type} / ${record.payload.state}`;button.addEventListener('click',()=>{ledgerIndex=index;renderLedger(archive);});return button;}));
+    const entries=[];
+    archive.records.forEach((record,index)=>{
+      if(index){const link=document.createElement('button');link.type='button';link.className='ledger-link';link.setAttribute('aria-label',`Inspect signed link ${index-1} to ${index}`);link.title=record.payload.previous_record_hash;link.addEventListener('click',()=>{ledgerIndex=index;renderLedger(archive);});entries.push(link);}
+      const button=document.createElement('button');button.type='button';button.className='ledger-block';const title=document.createElement('span'),detail=document.createElement('small');title.textContent=`#${record.payload.sequence} ${record.payload.record_type}`;detail.textContent=record.payload.state;button.append(title,detail);button.addEventListener('click',()=>{ledgerIndex=index;renderLedger(archive);});entries.push(button);
+    });strip.replaceChildren(...entries);
   }
-  [...strip.children].forEach((node,index)=>node.classList.toggle('is-selected',index===ledgerIndex));
+  [...strip.querySelectorAll('.ledger-block')].forEach((node,index)=>node.classList.toggle('is-selected',index===ledgerIndex));
   const record=archive.records[ledgerIndex],p=record.payload;
   text('transition-number',`#${p.sequence}`);text('transition-time',easternTime(p.created_at));text('transition-state',`${p.record_type} → ${p.state}`);text('transition-sensor',p.specimen_id);text('transition-weight',p.body_digest);text('transition-previous',p.previous_record_hash || 'Genesis / no predecessor');text('transition-current',record.record_hash);text('transition-genesis',p.genesis_record_hash || 'This genesis record');text('transition-algorithm',record.envelope.algorithm);
   text('checkpoint-target',`Selected checkpoint: #${p.sequence} ${p.record_type} · Solana devnet · ${record.record_hash}`);
@@ -101,7 +105,7 @@ function render() {
   for(const item of state.items){const button=document.createElement('button');button.type='button';button.setAttribute('aria-current',String(item.id===current.id));button.textContent=`${item.draft?'DRAFT':item.archive.records.at(-1).payload.state} · ${shortHash(item.id,10)} · ${item.archive.records.length} signed events`;button.addEventListener('click',()=>run(()=>controller.select(item.id)));list.append(button);}
   const canSign=state.unlocked&&!current.reference&&!pending&&!current.pending;
   byId('seal-button').disabled=busy||!canSign||record.payload.state!=='ACTIVE';byId('wake-button').disabled=busy||!canSign||record.payload.state!=='TUN';
-  byId('anchor-checkpoint').disabled=busy||current.reference||pending||Boolean(current.pending)||!headMatches||!wallet.connected||['approval_pending','pending','status_unknown'].includes(wallet.checkpoint?.status);
+  byId('anchor-checkpoint').disabled=busy||current.reference||pending||Boolean(current.pending)||!headMatches||!wallet.connected||wallet.address!==archive.ownership_proofs[0]?.payload.wallet||['approval_pending','pending','status_unknown'].includes(wallet.checkpoint?.status);
   const checkpointEvidence=current.checkpointPending || current.checkedCheckpoint || archive.checkpoints.at(-1);
   byId('check-checkpoint').disabled=busy||!checkpointEvidence?.signature;
   const explorer=byId('checkpoint-explorer');explorer.hidden=!checkpointEvidence?.signature;if(checkpointEvidence?.signature)explorer.href=explorerUrl(checkpointEvidence.signature);
