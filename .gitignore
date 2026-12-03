@@ -56,3 +56,8 @@ migration-artifacts/
 *.pem
 *.key
 *-keypair.json
+
+# Quantum archive runtime state and local credentials
+.local/
+.env*
+!.env.example

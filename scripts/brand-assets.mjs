@@ -51,7 +51,7 @@ try {
     img{width:430px;height:320px;object-fit:contain}h1{font-size:70px;letter-spacing:7px;margin:0 0 24px;font-weight:500}
     p{font-size:24px;color:#D9D1C9;line-height:1.5;margin:0}footer{margin-top:55px;font-family:monospace;font-size:15px;line-height:1.8;letter-spacing:2px}
     .signal{display:block;width:24px;height:3px;background:#CE6241;margin-bottom:20px}
-  </style><main><img src="data:image/png;base64,${mark}" alt=""><section><h1>MORVA</h1><p>An experimental cryptographic organism.</p><footer><span class="signal"></span>FORM CHANGES.<br>IDENTITY REMAINS.</footer></section></main>`);
+  </style><main><img src="data:image/png;base64,${mark}" alt=""><section><h1>MILONO</h1><p>Quantum Life Archive</p><footer><span class="signal"></span>QUANTUM-BORN.<br>IDENTITY ENDURES.</footer></section></main>`);
   await page.locator('img').evaluate(image => image.decode());
   await page.screenshot({path: resolve(directory, 'og-image.png')});
   console.log('Brand exports: favicon 16/32/48 + ICO, Apple 180, full-logo icons 192/512, square logo 1024, OG 1200×630.');

@@ -1,89 +1,48 @@
-# Identity
+# MILONO identity and continuity
 
-## Research Question
+MILONO separates a reproducible public body from the secret authority that signs its history. This implemented archive model replaces the earlier proposed coupling `W = HKDF(sk)`; that earlier research material remains in Git history.
 
-MORVA asks whether a digital organism can preserve a stable identity while its computation stops, migrates, or is reconstructed.
+## Public body and fixed individual
 
-The model does not equate identity with a process ID, server, wallet balance, user account, or display name. Identity originates in a private cryptographic substrate and is verified through public commitments.
+A real 32-byte public source sample is expanded with the fixed Body Schema v1 HKDF-SHA-256 profile into 256 public bytes. Anyone with the public archive can reproduce its genome and body digest. This does not disclose a signing key or create additional independent entropy.
 
-## Derivation Model
-
-```text
-private substrate
-        │
-        ├──→ public identity
-        │       pk = Ed25519(sk)
-        │
-        └──→ deterministic body
-                W = HKDF(sk)
-```
-
-The same substrate anchors two properties:
-
-1. **public identity** — a verifier can authenticate statements without learning `sk`;
-2. **body identity** — a verifier can test that the committed body is the one derived for the organism.
-
-This coupling is the distinguishing hypothesis of MORVA. The private key is not only permission to act on behalf of an organism; it participates in what the organism is.
-
-## Identity Record
-
-A versioned identity record should contain only public material:
+The specimen's independent SLH-DSA key and separate securely random creation nonce define the identifier:
 
 ```text
-identity_record {
-    protocol_version
-    identity_scheme
-    public_key
-    weight_root
-    organism_commitment
-    genesis_transition_hash
-}
+specimen_id = "milono:" + SHA256(UTF8(JCS({
+  domain:"milono/specimen/v1",
+  algorithm:"SLH-DSA-SHA2-128s",
+  public_key,
+  creation_nonce
+})))
 ```
 
-The record must never contain the private substrate or a reversible representation of it.
+Its fixed public-key fingerprint is SHA-256 of the raw 32-byte public key. The signed GENESIS record binds that identity, key, source and public body. Equal visible bodies or equal source samples do not automatically mean equal individuals. Copying a public archive reproduces its display and verification material; it does not grant signing authority.
 
-## Continuity Test
+## What establishes continuity
 
-Identity continuity requires more than a valid signature:
+An accepted archive requires reproducible body data, recomputed identity and record hashes, the fixed birth public key, valid SLH-DSA signatures, and an unbroken sequence/predecessor/genesis/state/time chain. Known identity additionally requires comparison with an expected genesis hash, public key, specimen ID or trusted registered counterpart. Replacing a whole archive/key/history with another self-consistent individual cannot authenticate it as the original.
 
-```text
-signature valid
-AND public identity unchanged
-AND body root consistent
-AND commitment consistent
-AND transition ancestry valid
-→ continuity accepted
-```
+A signature key can theoretically sign conflicting successors. The application registry therefore separately enforces atomic compare-and-swap against its current head and stores durable idempotent receipts. Signature-valid historical copies can still be older than the latest registered archive. The application registry is not global blockchain consensus.
 
-A copied key without valid history, or copied history with a different body root, must not silently pass as the same organism.
+## Wallet association and Solana
 
-## Rotation and Recovery
+A Solana address alone is not ownership evidence. A one-time server challenge binds domain, purpose, devnet, wallet, specimen, signed birth hash, key fingerprint and issue/expiry times. The wallet and specimen sign the same canonical message. The backend validates both signatures and consumes the challenge only on a successful durable birth registration.
 
-Key rotation creates a difficult identity question because the key also defines the body. This revision does not specify rotation. A future design must choose among:
+An optional confirmed devnet Memo attaches a selected signed-record hash to a successful transaction by the registered owner. It does not replace the birth key, make the public body private, or mean that Solana verified SLH-DSA. Imported receipts remain unconfirmed until independent RPC checking.
 
-- terminal continuity on substrate loss;
-- a precommitted recovery substrate;
-- a versioned migration proof that binds old and new substrates;
-- a threshold substrate whose public identity remains stable.
+## Dormancy, restoration and lost keys
 
-No option should be treated as valid continuity until its rules and failure modes are specified.
+GENESIS starts ACTIVE. A registered signed TUN event seals the snapshot; a registered signed WAKE event returns it to ACTIVE. Posture and animation can vary while public birth parameters and the signing key remain fixed. A failed import or tampering experiment affects only the candidate copy and does not permanently kill the valid individual.
 
-## Current Implementation
+The Public Archive is shareable verification material. The Encrypted Key Backup restores signing authority only with the correct password and a key that regenerates the exact genesis public key. The client synchronizes the registered head before creating a successor. Wallet login and public files cannot replace a missing specimen secret key.
 
-The research console displays stable, specimen-specific identity fixtures and propagates them across panels. It does not:
+First-version keys are fixed. There is no wallet-based key reset, rotation or recovery from lost secret material. If both the usable local key and encrypted backup are lost, public history remains viewable/verifiable but new authorized records cannot be signed. Private material is never part of a public export or backend record.
 
-- create an Ed25519 keypair;
-- sign transitions;
-- protect a secret substrate;
-- verify an external identity registry;
-- resolve a production DID method.
+## Evidence limits
 
-The `did:morva:` strings are illustrative namespace values.
+A real acquisition record identifies the saved provider response and application time; without a supplier device signature it does not independently establish the physical quantum process. SLH-DSA authenticates signed content and key association, not permanent storage or chain finality. Local read-back, current application registration and confirmed Solana checkpoints have different evidence and must be displayed separately.
 
-## Open Questions
+Reference Specimens use real previously acquired public samples and signed histories but are explicitly read-only and do not claim the visitor's wallet, application registration or a chain checkpoint.
 
-- What is the canonical public identity encoding?
-- Can substrate rotation preserve identity without weakening body continuity?
-- Which commitment construction best binds identity and body?
-- How should cloned execution attempts be detected?
-- What recovery rules preserve a meaningful terminal `DEAD` state?
+See [exact protocol and vectors](quantum-protocol.md), [record overview](../PROTOCOL.md), [backend registration](quantum-server.md), [wallet integration](quantum-wallet.md) and [architecture](../ARCHITECTURE.md).

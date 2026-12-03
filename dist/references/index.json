@@ -1,0 +1,20 @@
+[
+  {
+    "label": "Reference Specimen A",
+    "file": "reference-a.json",
+    "id": "milono:f3049f47c83a40b6776fdfa6377c18c143358f12bc6c47f1ac530060f1455d78",
+    "genesis_hash": "7e9803d76eb2c155736d06b12cdd8347320dc6d66e5783909b8088dc5ca9f475"
+  },
+  {
+    "label": "Reference Specimen B",
+    "file": "reference-b.json",
+    "id": "milono:03415eccbe4c686c421a6e8203d87fd87a5fb6adb438a796f670fd2578cb254a",
+    "genesis_hash": "903624c8c65c3d005796e01f8912fdf30c330a11e07aee494c3ad4e7a638c90b"
+  },
+  {
+    "label": "Reference Specimen C",
+    "file": "reference-c.json",
+    "id": "milono:9f36f1ec05fd8f2a2a6507ca43b9804bb684c4df1e70b3cb25275dcb95d14b35",
+    "genesis_hash": "9c0c387438395a7b30b08a40191827b40f4cb070c8e48188e6ee7ddabaed1f0e"
+  }
+]

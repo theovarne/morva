@@ -1,232 +1,85 @@
-# MORVA Architecture
+# MILONO Quantum Life Archive architecture
 
-## Scope
+This document describes the implemented archive revision. Earlier MORVA simulation architecture remains in Git history and is not the current cryptographic execution path.
 
-MORVA separates a protocol model from its present research implementation.
-
-- **Protocol model** describes how a private substrate could bind public identity, deterministic body, commitments, transitions, and historical continuity.
-- **Current implementation** is a static browser console backed by deterministic local simulation.
-
-The current code does not hold a production private key, derive a real Ed25519 keypair, run HKDF for a production body, generate a zero-knowledge proof, or read a blockchain. Those are explicit future verification boundaries.
-
-## Layer 01 — Cryptographic Substrate
+## One specimen, four separate responsibilities
 
 ```text
-sk
+Controlled LfD QRNG request → persisted public source collection
+                                      │
+                                      ▼
+                         HKDF-SHA-256 public body
+                                      │
+Independent CSPRNG → specimen SLH-DSA key → signed GENESIS
+                                                │
+Solana wallet + specimen key → dual ownership → registry
+                                                │
+                                  signed TUN / WAKE events
+                                                │
+                         IndexedDB + durable application copy
+                                                │
+                            public export / strict verification
+                                                │
+                           optional confirmed devnet Memo
 ```
 
-`sk` denotes private genesis material. It is the common origin of identity and body in the protocol model.
+The public source shapes the body. It never derives the secret signing key. The fixed public key and creation nonce determine the specimen identifier. Ownership and chain receipts are separate attachments, avoiding self-referential record hashes.
 
-Required properties:
+## Browser components
 
-- private and non-exportable during normal operation;
-- stable across reconstruction of the same organism;
-- distinct for independently instantiated organisms;
-- never written to transition history.
+| Component | Responsibility |
+| --- | --- |
+| `dist/index.html`, styles and Canvas | Existing narrow research-console presentation, deterministic genome/body, shared committed lifecycle |
+| `dist/assets/ui-source.mjs` | Panel rendering, accessible controls, dialogs and Terminal dispatch |
+| `dist/assets/archive-store-source.mjs` | One current specimen, draft/receipt recovery, IndexedDB read-back, import/export and signing authorization |
+| `dist/assets/crypto-worker-source.mjs` | Key generation/unlock, signing, public verification and encrypted backups in a Worker |
+| `dist/assets/wallet-source.mjs` | Actual Solana capability discovery, message signing and recoverable checkpoint attempts |
+| `dist/assets/site-config.js` | MILONO brand, confirmed destinations, fixed devnet and one optional CA |
 
-The browser simulation contains no production `sk`. Specimen identifiers and numeric fixtures are public demonstration data.
+`lib/protocol.mjs` is the portable record/crypto implementation. `lib/strict-json.mjs` checks raw import text before schema or signature processing. `lib/solana.mjs` constructs and independently verifies the supported Memo transaction shape. The browser build bundles native modules and the Worker separately; source files with bare npm imports are not standalone browser entry points.
 
-## Layer 02 — Identity
+## Secrets and local persistence
+
+Each specimen has an independent SLH-DSA key. Main-thread application state uses an opaque Worker handle and public key, not an exported plaintext signing key. Public archives and encrypted key backups use separate formats and download actions.
+
+The authenticated backup uses fixed PBKDF2-HMAC-SHA-256/AES-256-GCM parameters. Only encrypted signing material is persisted in IndexedDB. Unlock validates the regenerated public key against the selected genesis and synchronizes the registered head before a new event can commit. Locking removes the active Worker handle. JavaScript memory cleanup is best effort and cannot guarantee erasure of strings or runtime copies.
+
+IndexedDB commits are followed by a read-back comparison. A successful server registration remains authoritative if a later device save fails; the UI retains a reconciliation state instead of reverting an accepted head. Public imports are validated in a temporary view and cannot silently overwrite a newer registered archive.
+
+## Backend and atomic history
+
+`api/quantum.mjs` exposes one operation-dispatched API. `lib/server/` handles controlled QRNG requests, challenge issuance, strict request parsing, wallet/PQ verification, durable storage, head CAS, idempotency receipts and independent Solana evidence checks.
+
+Local development uses Node SQLite with `BEGIN IMMEDIATE`. Vercel uses a configured Upstash Redis REST database; a single Lua command validates conditions and atomically writes the archive/head, receipt and consumed challenge/source. Authoritative reads use primary-routed EVAL rather than a lagging replica GET. Vercel without cloud storage returns actual 503 responses and never acknowledges a memory-only or ephemeral SQLite registry.
+
+Every accepted TUN/WAKE event must extend the currently registered head with the next sequence and the fixed birth public key. Concurrent branches and stale predecessors fail explicitly. Checkpoint attachments preserve concurrently accepted events, and event updates preserve concurrent attachments.
+
+## Submission and recovery
 
 ```text
-sk
- │
- ▼
-pk = Ed25519(sk)
+Verified committed head
+  → sign a fixed successor
+  → save successor + idempotency key on device
+  → submit to registry
+       ├─ accepted → verify returned archive → device read-back → show new state
+       ├─ definite conflict → preserve last committed state and signed draft
+       └─ unknown response → query/retry same bytes + same key → synchronize head
 ```
 
-`pk` is the public identity verifier. A protocol implementation must use a reviewed Ed25519 library and a documented encoding. Identity is stable even when runtime activity is suspended.
+A timeout is not rollback. An uncertain submission blocks another signed event. The same idempotency key with different content is rejected. The signature chain alone cannot prevent its owner signing branches; the application registry supplies the separate current-head rule. Provider failover guarantees and availability still apply; this is not decentralized consensus.
 
-The console renders illustrative identity strings. It does not generate or verify Ed25519 signatures.
+## Verification scopes
 
-## Layer 03 — Body
+- Offline: bounded schema, public source digest, deterministic body, specimen identity, each signed-record hash, SLH-DSA signatures, fixed-key/time/state ancestry and included dual ownership signatures.
+- Application service: previously acquired source match, origin/purpose/network binding, challenge freshness and one-time consumption, durable receipt and current head.
+- Solana RPC: fixed devnet genesis, successful and confirmed execution, exact Memo, owner signer and actual transaction signature.
 
-```text
-sk
- │
- ▼
-W = HKDF(sk, salt, info)
-```
+These outcomes stay separate in the UI. Imported attachments do not become fresh chain confirmation. An unknown self-consistent archive does not establish an already-known identity without an expected genesis/public key or registered counterpart.
 
-`W` is a deterministic parameter field. Domain-separated HKDF expansion is the proposed derivation mechanism; the exact salt, `info` labels, output encoding, dimensions, and quantization must be fixed before interoperability claims are possible.
+## Deployment and limits
 
-The console visualizes deterministic specimen-specific weight fields generated from public fixtures. These fields model reproducibility but are not output from production HKDF.
+The repository keeps the existing static stack and adds one root Node function. The static output is `dist/`, with the root `api/` function included separately. Node 24.x is the intended deployment major version. Vercel helpers are disabled to preserve raw JSON; the adapter also supports the platform's raw replay stream without touching its parsing getter. Large JSON responses use explicit streaming.
 
-## Layer 04 — Runtime
+Protocol limits are 10 MiB/512 signed records with strict field/size/cost bounds. New event requests are individually bounded. Creation needs real source access and writable durable storage; existing public verification does not. The current revision is preview-only. Configuration and external-service validation requirements are in [Backend](docs/quantum-server.md).
 
-```text
-observe()
-    │
-    ▼
-decide()
-    │
-    ▼
-act()
-    │
-    ▼
-verify()
-    │
-    ▼
-commit()
-```
-
-The runtime receives an environment observation, evaluates it against the body, proposes an action, verifies transition invariants, and commits an append-only record.
-
-```text
-Environment
-     │
-     ▼
-Observation
-     │
-     ▼
-MORVA BODY / W
-     │
-     ▼
-Decision
-     │
-     ▼
-Action
-     │
-     ▼
-Verification
-     │
-     ▼
-Transition Ledger
-```
-
-The diagram is conceptual: the current provider's `cycle()` rotates action labels `observe`, `decide`, `act`, `verify` and appends local records. It does not implement five independently verified functions or actuate external systems. `addTransition()`, `setStress()`, `wake()` and subscriptions are the actual runtime boundaries.
-
-## Layer 05 — History
-
-```text
-T₀ → T₁ → T₂ → ... → Tₙ
-```
-
-Each transition commits to its predecessor. A verifier accepts continuity only when ancestry is unbroken and every required invariant is satisfied.
-
-The local console retains a bounded browser history for inspection. It is not a durable, externally signed, or independently replicated ledger.
-
-## Components
-
-### Research Console
-
-The static application in `dist/` provides the observation surface:
-
-```text
-Live Specimen
-├── Body field
-├── Identity trace
-├── Weight fingerprint
-├── Stress chamber
-├── Metabolism trace
-├── Transition ledger
-├── Proof inspector
-├── Specimen comparison
-└── Laboratory terminal
-```
-
-Every panel reads from the same provider state. Inspection context is shared so selecting a node, weight, cycle, or transition can be queried through the terminal.
-
-The current page loads `dist/assets/organism.js` and `dist/assets/visuals.js`. The retained `dist/assets/amoeba.js` is an inactive rendering experiment. The hero is water-bear artwork; there is no live membrane drag surface. [SIMULATION.md](SIMULATION.md) maps implemented capabilities to their verification limits.
-
-### Provider Boundary
-
-```text
-OrganismProvider
-        │
-        ├── SimulationProvider   current
-        │
-        └── ChainProvider        proposed, not implemented
-```
-
-`OrganismProvider` is the in-browser state and event boundary. `SimulationProvider` is the only functioning provider; it performs local state transitions, persistence and fixture generation. The source also contains an unconnected `ChainProvider` stub whose `start()` throws. Fixture values are reproducible, but wall-clock timestamps and user input affect each session's history.
-
-A future `ChainProvider` must not silently replace local labels with claims of external verification. It would need:
-
-- a defined chain and network identifier;
-- canonical account and transaction encodings;
-- independent signature and commitment verification;
-- explicit finality semantics;
-- failure and reorganization handling;
-- provenance surfaced in every panel.
-
-### Persistence
-
-The console stores non-secret simulation state in browser `localStorage`. Persistence is an interface convenience, not protocol durability. Clearing site storage resets the local model.
-
-No private key, wallet seed, API credential, or deployment token belongs in browser storage.
-
-## Invariants
-
-### I₁ — Identity Continuity
-
-For accepted transitions, the public identity must resolve to the same genesis substrate commitment.
-
-```text
-identity(Tₙ₊₁) = identity(Tₙ)
-```
-
-### I₂ — Deterministic Body Derivation
-
-The same substrate and derivation parameters must reproduce the same body root.
-
-```text
-derive(sk, params) = W
-root(W) = committed_weight_root
-```
-
-### I₃ — Valid Transition Ancestry
-
-Every non-genesis transition must reference the canonical hash of its immediate predecessor.
-
-```text
-Tₙ₊₁.previous_hash = H(Tₙ)
-```
-
-### I₄ — Commitment Consistency
-
-Identity, body root, state, and transition data must match the commitment verified for that epoch.
-
-### I₅ — Historical Continuity
-
-The full accepted path from genesis to the current transition must be verifiable without gaps, forks accepted as canonical without a rule, or unaccounted identity replacement.
-
-## Trust Boundaries
-
-| Boundary | Current console | Protocol target |
-| --- | --- | --- |
-| Secret custody | none | isolated private substrate |
-| Identity derivation | illustrative fixture | Ed25519 public key derivation |
-| Body derivation | deterministic fixture | domain-separated HKDF |
-| Commitment | simulated label and root | canonical cryptographic commitment |
-| Proof | timed interface model | independently verifiable proof |
-| History | bounded local records | signed, durable transition ancestry |
-| External execution | none | explicitly scoped runtime adapter |
-
-## Failure Model
-
-MORVA distinguishes three classes of failure:
-
-1. **Environmental insufficiency** — computation becomes unsustainable; enter `TUN` while preserving continuity.
-2. **Transient runtime failure** — execution stops without invalidating identity; recover from the last verified transition.
-3. **Continuity failure** — identity, body root, commitment, or ancestry cannot be verified; enter `DEAD`.
-
-`DEAD` is a protocol terminal condition, not a generic UI error state.
-
-## Performance and Interface Constraints
-
-The research console keeps visualization work on the client:
-
-- pointer-heavy drawing is coalesced with animation frames;
-- data surfaces use bounded histories;
-- hover details are progressive and do not replace primary content;
-- mobile interactions convert hover inspection to tap;
-- core content remains usable without a backend.
-
-These constraints describe the console, not the eventual protocol execution environment.
-
-## Evolution
-
-Changes that affect identity derivation, body dimensions, commitment encoding, transition hashing, or wake verification require an explicit protocol version. A version change must not be presented as continuity with an earlier specimen unless a migration rule is specified and independently verifiable.
-
-See [PROTOCOL.md](PROTOCOL.md) for the state and transition specification.
+See [Protocol](PROTOCOL.md), [exact protocol parameters](docs/quantum-protocol.md), [Identity](docs/identity.md) and [Solana integration](docs/quantum-wallet.md).
