@@ -3,7 +3,7 @@ import { createConfiguredStore } from '../lib/server/store.mjs';
 import { createRpc } from '../lib/server/rpc.mjs';
 import { DEVNET_GENESIS_HASH } from '../lib/solana.mjs';
 import { strictJSON } from '../lib/server/json.mjs';
-import { ServiceError } from '../lib/server/errors.mjs';
+import { ServiceError, registryReason } from '../lib/server/errors.mjs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -11,10 +11,15 @@ export { createService } from '../lib/server/service.mjs';
 export const config = { api: { bodyParser: false }, maxDuration: 60, supportsResponseStreaming: true };
 let servicePromise;
 export async function configuredService(env = process.env) {
-  let store = null; try { store = await createConfiguredStore(env); } catch { /* health remains readable and all writes fail closed */ }
+  let store = null, registryReasonCode = null;
+  try { store = await createConfiguredStore(env); }
+  catch (error) {
+    registryReasonCode = registryReason(error, 'REGISTRY_INITIALIZATION_FAILED');
+    console.warn(JSON.stringify({ event: 'milono.registry_unavailable', reason_code: registryReasonCode }));
+  }
   const publicOrigin = env.MILONO_PUBLIC_ORIGIN || (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : 'http://127.0.0.1:6100');
   const origins = (env.MILONO_ALLOWED_ORIGINS || '').split(',').filter(Boolean);
-  return createService({ store, publicOrigin, origins, bindingDomain: env.MILONO_BINDING_DOMAIN || null, rpc: createRpc({ url: env.MILONO_DEVNET_RPC_URL, expectedGenesisHash: DEVNET_GENESIS_HASH }) });
+  return createService({ store, registryReasonCode, publicOrigin, origins, bindingDomain: env.MILONO_BINDING_DOMAIN || null, rpc: createRpc({ url: env.MILONO_DEVNET_RPC_URL, expectedGenesisHash: DEVNET_GENESIS_HASH }) });
 }
 const BODY_LIMITS = { challenge: 4096, genesis: 128 * 1024, event: 128 * 1024, checkpoint: 4096, rpc: 8192 };
 export async function sendJSON(res, status, value) {

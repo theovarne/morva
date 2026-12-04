@@ -61,3 +61,6 @@ migration-artifacts/
 .local/
 .env*
 !.env.example
+
+# Local task metadata and tooling
+/work/

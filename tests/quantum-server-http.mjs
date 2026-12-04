@@ -14,7 +14,31 @@ test('configured preview without cloud storage honestly reports unavailable', as
   const service = await configuredService({ VERCEL: '1', VERCEL_URL: 'milono-test.vercel.app' });
   const health = await service.handle({ op: 'health', origin: 'https://milono-test.vercel.app' });
   assert.equal(health.status, 200); assert.equal(health.body.registry.available, false);
-  assert.equal((await service.handle({ method: 'POST', op: 'genesis', body: {} })).status, 503);
+  assert.equal(health.body.registry.reason_code, 'REGISTRY_CONFIG_MISSING');
+  const rejected = await service.handle({ method: 'POST', op: 'genesis', body: {} });
+  assert.equal(rejected.status, 503); assert.equal(rejected.body.error.reason_code, 'REGISTRY_CONFIG_MISSING');
+});
+
+test('configuration diagnostics distinguish missing, partial and invalid storage without revealing values', async t => {
+  const logs = []; t.mock.method(console, 'warn', message => logs.push(message));
+  const marker = 'DO_NOT_EXPOSE_FIXTURE';
+  for (const [env, expected] of [
+    [{ VERCEL: '1' }, 'REGISTRY_CONFIG_MISSING'],
+    [{ VERCEL: '1', UPSTASH_REDIS_REST_TOKEN: marker }, 'REGISTRY_CONFIG_INCOMPLETE'],
+    [{ VERCEL: '1', UPSTASH_REDIS_REST_URL: `http://fixture.invalid/?credential=${marker}`, UPSTASH_REDIS_REST_TOKEN: marker }, 'REGISTRY_CONFIG_INVALID']
+  ]) {
+    const service = await configuredService(env);
+    const health = await service.handle({ op: 'health' });
+    const challenge = await service.handle({ method: 'POST', op: 'challenge', body: {} });
+    assert.equal(health.body.registry.available, false); assert.equal(health.body.registry.reason_code, expected);
+    assert.equal(challenge.status, 503); assert.equal(challenge.body.error.reason_code, expected);
+    assert.equal(JSON.stringify({ health, challenge }).includes(marker), false);
+  }
+  assert.equal(logs.length, 3);
+  for (const line of logs) {
+    assert.equal(line.includes(marker), false); assert.equal(line.includes('UPSTASH_'), false); assert.equal(line.includes('http'), false);
+    assert.deepEqual(Object.keys(JSON.parse(line)).sort(), ['event', 'reason_code']);
+  }
 });
 
 test('large archive replies actually stream past 4.5MB with intact UTF-8 JSON', async () => {

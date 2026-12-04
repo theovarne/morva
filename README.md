@@ -6,18 +6,19 @@ MILONO creates a public digital tardigrade from a traceable 32-byte quantum-sour
 
 [Project domain](https://milono.xyz/) · [Confirmed X account](https://x.com/ProjectMORVA) · [Source repository](https://github.com/theovarne/morva)
 
-This revision is for **preview**, not a production rollout. The existing production domain is not evidence that the new archive backend is configured or released. The confirmed social/repository destinations retain their existing names; the product brand is MILONO.
+Runtime readiness is determined by the live service health and actual registration results. Deployment and release status belongs in the dated release evidence; a domain alone does not establish backend readiness. The confirmed social/repository destinations retain their existing names; the product brand is MILONO.
 
 ## Implemented flow
 
-- Explore three explicitly read-only Reference Specimens with real previously collected LfD samples, independently generated signing keys, and signed GENESIS/TUN/WAKE histories.
+- Explore three explicitly read-only Reference Specimens with real previously collected LfD samples, independently generated signing keys, and signed GENESIS/TUN/WAKE histories. Their manifest birth anchors remain fixed across Explore, selection and verification.
 - Create a specimen using a supported Solana wallet, actual source acquisition, an independent Worker-held signing key and an encrypted local backup. Birth is complete only after dual ownership verification and durable application registration.
 - Seal ACTIVE → TUN and wake TUN → ACTIVE using signed events, local read-back, server verification and atomic head updates.
 - Export/import public archives, reproduce the 256-byte genome, inspect actual signed history and test tampered copies without changing the original.
 - Restore signing authority only from a matching encrypted key backup. Public archives and wallet login cannot recover the signing key.
+- Reopen the selected personal archive from this device, locally reverify its signed history, and keep its key locked. Pending submissions take priority; a lost response is checked by its original receipt before retrying identical signed bytes.
 - Prepare optional devnet Memo checkpoints. Successful confirmation requires exact payload, signer, transaction signature, network, execution result and confirmation evidence; an Explorer link alone is insufficient.
 
-The native HTML/CSS/Canvas presentation is retained. Archive operations share one controller, and cryptography runs in a dedicated Worker. Buttons and Terminal commands call the same operations. The former simulation and amoebic experiments remain historical material in Git; their old telemetry and proposed private-key-derived body model do not describe this implementation.
+The native HTML/CSS/Canvas presentation is retained. Archive operations share one controller, and cryptography runs in a dedicated Worker. Buttons, the state diagram and Terminal commands use the same capability checks and business methods. Local operation feedback, exact tamper differences and linked body/fingerprint selection keep the existing research-console presentation. See [lifecycle and interaction refinements](docs/refinement-lifecycle.md). The former simulation and amoebic experiments remain historical material in Git; their old telemetry and proposed private-key-derived body model do not describe this implementation.
 
 ## Run locally
 
@@ -46,7 +47,7 @@ npm run test:browser
 
 The independent interoperability suite requires a Node/OpenSSL build with native SLH-DSA support. `npm test` runs the ordinary unit/browser checks; `npm run test:acceptance` also requires independent interoperability. Test fixtures are explicitly separated from actual external-source observations.
 
-Live wallet approvals, successful devnet transactions, cloud persistence and a hosted preview's source/streaming behavior require their own end-to-end checks. Passing local fixtures does not establish those external outcomes. This revision does not provision paid resources or promote the preview to production.
+Live wallet approvals, successful devnet transactions, cloud persistence and hosted source/streaming behavior require their own end-to-end checks. Passing local fixtures does not establish those external outcomes. Consult the current health response, [infrastructure evidence](docs/refinement-server.md) and the dated release record for the deployed environment.
 
 ## Evidence boundaries
 
@@ -66,6 +67,7 @@ The single CA slot is currently empty. No mint or mainnet transaction is configu
 | Identity and recovery meaning | [Identity](docs/identity.md) |
 | QRNG, persistence, API and deployment configuration | [Backend](docs/quantum-server.md) |
 | Wallets, devnet and checkpoint verification | [Solana integration](docs/quantum-wallet.md) |
+| Fixed birth anchors, personal reopening, capability gates and interaction QA | [Lifecycle refinement](docs/refinement-lifecycle.md) |
 | Unified implementation requirements | [Project plan](docs/MILONO_Quantum_Project_Plan_v1.txt) |
 
 ## License and security
