@@ -1,4 +1,4 @@
-# MILONO Solana ownership and checkpoints
+# QUNORIN Solana ownership and checkpoints
 
 The archive's SLH-DSA signature and its optional Solana checkpoint are separate
 claims. A wallet connection does not authenticate an archive. A transaction
@@ -149,7 +149,7 @@ with raw `getTransaction` JSON and `getSignatureStatuses` evidence. It requires:
 
 The supported transaction shape is intentionally narrow: added transfer or
 compute instructions, lookup tables and versioned transactions are not accepted
-as MILONO checkpoints. The backend also checks that the wallet is the registered
+as QUNORIN checkpoints. The backend also checks that the wallet is the registered
 owner and the target signed record exists in that specimen's registered history.
 Only then may it append a checkpoint receipt.
 

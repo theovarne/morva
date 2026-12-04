@@ -1,4 +1,4 @@
-# MILONO Quantum Life Archive protocol
+# QUNORIN Quantum Life Archive protocol
 
 This is an overview of the implemented v1 archive protocol. Exact field sets, byte encodings, derivation formulas, backup parameters and test-vector provenance are specified in [Quantum protocol v1](docs/quantum-protocol.md) and implemented in `lib/protocol.mjs`. Earlier proposed Ed25519/private-body simulation documents remain in Git history.
 
@@ -17,11 +17,11 @@ This is an overview of the implemented v1 archive protocol. Exact field sets, by
 | Network | `solana:devnet` only |
 | Import limit | 10 MiB, up to 512 signed records |
 
-The library implements the standard algorithm; MILONO is not a FIPS-validated cryptographic module. SLH-DSA record signing uses the standard pure-signature interface and context `milono/record/v1`, not a privately invented prehash variant.
+The library implements the standard algorithm; QUNORIN is not a FIPS-validated cryptographic module. SLH-DSA record signing uses the standard pure-signature interface and context `milono/record/v1`, not a privately invented prehash variant.
 
 ## Birth and stable identity
 
-1. The backend retrieves and persists a real source object. Source metadata records actual application acquisition time, raw bytes, their digest and a MILONO collection ID. A supplier receipt is included only if one exists.
+1. The backend retrieves and persists a real source object. Source metadata records actual application acquisition time, raw bytes, their digest and a QUNORIN collection ID. A supplier receipt is included only if one exists.
 2. Public HKDF derivation reproduces the body vector and its digest. Expanding the public sample does not create additional independent entropy.
 3. An independent securely random specimen key pair and 32-byte creation nonce establish `specimen_id`. Public source bytes, wallet addresses and wallet signatures do not derive the secret key.
 4. GENESIS signs the source, public body, fixed public key, creation nonce, identity and initial ACTIVE snapshot. Sequence is 0; predecessor and genesis-reference fields are null.
@@ -44,7 +44,7 @@ The verifier rejects duplicate decoded property names, unsupported fields/versio
 
 The caller can anchor an already-known identity with expected specimen ID, genesis hash and public key. With no identity anchor, a new archive can be internally valid without being authenticated as an existing known individual. Tampered signed fields, broken signatures, substituted keys and history gaps fail without altering the valid original archive.
 
-Results are separate: **Signature valid**, **History linked**, **Latest registered with MILONO**, and **Solana checkpoint confirmed**. Offline verification does not establish current server state or fresh chain finality. Invalid imports are rejected; they do not permanently turn an existing specimen into DEAD.
+Results are separate: **Signature valid**, **History linked**, **Latest registered with QUNORIN**, and **Solana checkpoint confirmed**. Offline verification does not establish current server state or fresh chain finality. Invalid imports are rejected; they do not permanently turn an existing specimen into DEAD.
 
 ## Ownership and chain attachments
 

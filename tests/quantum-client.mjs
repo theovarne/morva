@@ -2,7 +2,7 @@
 // hostile-file parsing are exercised separately in quantum-protocol.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ArchiveController } from '../dist/assets/archive-store-source.mjs';
+import { ArchiveController, ViewOperation } from '../dist/assets/archive-store-source.mjs';
 
 const ID = 'milono:' + 'a'.repeat(64);
 const KEY = 'e'.repeat(64);
@@ -98,6 +98,11 @@ function setup({ itemOverrides = {}, dbFail, cryptoOverride, controllerOptions =
 }
 const unknownResponse = () => Object.assign(new Error('Response lost after request.'), { uncertain: true });
 const password = ['public', 'orchestration', 'test', 'password'].join('-');
+function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
+function reference(idDigit, hashDigit) {
+  const id = 'milono:' + idDigit.repeat(64), value = identifiedArchive(id, hashDigit.repeat(64));
+  return { id, archive: value, verification: verification(value), reference: true };
+}
 function identifiedArchive(id, genesisHash, records = [GENESIS]) {
   const value = archive(records); value.specimen_id = id;
   value.records[0].record_hash = genesisHash;
@@ -280,15 +285,16 @@ test('text key-backup restoration retains original text and exports it without d
   await h.controller.unlock(password, raw);
   assert.equal(h.cryptoCalls.find(call => call.method === 'restore').args.backup, raw);
   assert.equal(h.controller.current.encryptedKey, raw);
-  let captured, clicked = false;
+  let captured, link, clicked = false;
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement(type) { assert.equal(type, 'a'); return { click() { clicked = true; } }; } } });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement(type) { assert.equal(type, 'a'); return link = { click() { clicked = true; } }; } } });
   t.after(() => previousDocument ? Object.defineProperty(globalThis, 'document', previousDocument) : delete globalThis.document);
   t.mock.method(URL, 'createObjectURL', blob => { captured = blob; return 'blob:controlled-orchestration-test'; });
   t.mock.method(URL, 'revokeObjectURL', () => {});
   t.mock.method(globalThis, 'setTimeout', callback => { callback(); return 0; });
   h.controller.exportBackup();
   assert.equal(clicked, true);
+  assert.match(link.download, /^qunorin-[a-f0-9]{12}-encrypted-key\.json$/);
   assert.equal(await captured.text(), raw);
   assert.equal(typeof JSON.parse(await captured.text()), 'object');
 });
@@ -610,4 +616,130 @@ test('tamper reports the actual changed field or middle record and never changes
   assert.equal(h.apiCalls.length, 0); assert.equal(h.db.puts.length, 0); assert.equal(h.signCount(), 0);
   h.controller.current.archive = archive([GENESIS, TUN]);
   await assert.rejects(h.controller.tamper('gap'), /at least three signed records/);
+});
+
+test('registry query distinguishes checking, empty, error and found without changing offline integrity', async () => {
+  const h = setup(); const original = JSON.stringify(h.item.archive), loading = deferred();
+  h.setAPI(async op => op === 'health' ? { registry: { available: true } } : loading.promise);
+  const empty = h.controller.checkLatest();
+  assert.equal(h.controller.state().registryQuery.status, 'checking');
+  loading.reject(Object.assign(new Error('No registered archive found.'), { status: 404 }));
+  assert.deepEqual(await empty, { status: 'empty', specimenId: ID });
+  assert.equal(h.controller.state().registryQuery.status, 'empty');
+  assert.equal(h.controller.state().registryQuery.specimenId, ID);
+  assert.equal(JSON.stringify(h.item.archive), original);
+  assert.equal(h.item.verification.valid, true);
+  h.setAPI(async op => { if (op === 'health') return { registry: { available: true } }; throw Object.assign(new Error('Registry unavailable'), { status: 503 }); });
+  await assert.rejects(h.controller.checkLatest(), /Registry unavailable/);
+  assert.equal(h.controller.state().registryQuery.status, 'error');
+  h.setAPI(async op => op === 'health' ? { registry: { available: true } } : { archive: copy(h.server.archive), head: head(h.server.archive) });
+  await h.controller.checkLatest();
+  assert.equal(h.controller.state().registryQuery.status, 'found');
+  assert.equal(h.controller.busy, false); assert.equal(h.signCount(), 0);
+});
+
+test('selection and same-id public import clear transient registry results rather than reviving old errors', async () => {
+  const h = setup(), other = reference('1', '2'); h.controller.references = [other];
+  h.controller.registryResult(h.item, 'empty', 'No registered archive found for this specimen.');
+  await h.controller.select(other.id);
+  assert.deepEqual(h.controller.state().registryQuery, { status: 'idle', specimenId: other.id });
+  await h.controller.select(ID);
+  assert.deepEqual(h.controller.state().registryQuery, { status: 'idle', specimenId: ID });
+  h.controller.registryResult(h.item, 'error', 'Previous request failed');
+  const revision = h.controller.viewRevision;
+  await h.controller.importPublic(JSON.stringify(archive()));
+  assert.equal(h.controller.viewRevision, revision + 1);
+  assert.deepEqual(h.controller.state().registryQuery, { status: 'idle', specimenId: ID });
+  assert.equal(h.controller.current.imported, true); assert.equal(h.signCount(), 0);
+});
+
+test('a slower earlier selection cannot replace the newer verified selection', async () => {
+  const waiting = deferred(), other = reference('1', '2'), latest = reference('3', '4');
+  const h = setup({ cryptoOverride: (method, args) => method === 'verify' && args.archive.specimen_id === other.id ? waiting.promise : undefined });
+  h.controller.references = [other, latest];
+  const stale = assert.rejects(h.controller.select(other.id), { code: 'VIEW_CHANGED' });
+  await h.controller.select(latest.id);
+  waiting.resolve(verification(other.archive)); await stale;
+  assert.equal(h.controller.current, latest); assert.equal(h.controller.state().registryQuery.specimenId, latest.id);
+  assert.equal(h.signCount(), 0);
+});
+
+test('an in-flight selection cannot overwrite a completed public import', async () => {
+  const waiting = deferred(), other = reference('1', '2'), imported = reference('3', '4');
+  const h = setup({ cryptoOverride: (method, args) => method === 'verify' && args.archive.specimen_id === other.id ? waiting.promise : undefined });
+  h.controller.references = [other];
+  const stale = assert.rejects(h.controller.select(other.id), { code: 'VIEW_CHANGED' });
+  await h.controller.importPublic(JSON.stringify(imported.archive));
+  waiting.resolve(verification(other.archive)); await stale;
+  assert.equal(h.controller.current.id, imported.id); assert.equal(h.controller.current.imported, true);
+  assert.equal(h.controller.state().registryQuery.status, 'idle'); assert.equal(h.signCount(), 0);
+});
+
+test('a delayed registered-head response cannot replace a different selected specimen', async () => {
+  const h = setup(), waiting = deferred(), other = reference('1', '2');
+  h.controller.references = [other]; h.setAPI(async () => waiting.promise);
+  const stale = assert.rejects(h.controller.refreshRegisteredHead(), { code: 'VIEW_CHANGED' });
+  await h.controller.select(other.id);
+  waiting.resolve({ archive: archive([GENESIS, TUN]), head: head(archive([GENESIS, TUN])) }); await stale;
+  assert.equal(h.controller.current, other);
+  assert.deepEqual(h.controller.state().registryQuery, { status: 'idle', specimenId: other.id });
+  assert.equal(h.db.puts.filter(item => item.archive?.records.length > 1).length, 0);
+  assert.equal(h.signCount(), 0);
+});
+
+test('a delayed failure from a previous view cannot attach an error to the new selection', async () => {
+  const h = setup(), waiting = deferred(), other = reference('1', '2');
+  h.controller.references = [other]; h.setAPI(async () => waiting.promise);
+  const failed = assert.rejects(h.controller.refreshRegisteredHead(), /Previous service failure/);
+  await h.controller.select(other.id);
+  waiting.reject(Object.assign(new Error('Previous service failure'), { status: 503 })); await failed;
+  assert.deepEqual(h.controller.state().registryQuery, { status: 'idle', specimenId: other.id });
+  assert.doesNotMatch(h.controller.message, /Previous service failure/);
+});
+
+test('overlapping reads of the same specimen keep the newer verified head', async () => {
+  const h = setup(), waiting = deferred(); let calls = 0;
+  h.setAPI(async () => ++calls === 1 ? waiting.promise : { archive: archive([GENESIS, TUN, WAKE]), head: head(archive([GENESIS, TUN, WAKE])) });
+  const stale = assert.rejects(h.controller.refreshRegisteredHead(), { code: 'VIEW_CHANGED' });
+  await h.controller.refreshRegisteredHead();
+  waiting.resolve({ archive: archive([GENESIS, TUN]), head: head(archive([GENESIS, TUN])) }); await stale;
+  assert.equal(h.controller.current.archive.records.at(-1).record_hash, HASH.WAKE);
+  assert.equal(h.controller.state().registryQuery.status, 'found'); assert.equal(h.signCount(), 0);
+});
+
+test('an earlier health failure does not invalidate a later view or overwrite a newer service result', async () => {
+  const h = setup(), waiting = deferred(), other = reference('1', '2'); let calls = 0;
+  other.registeredFresh = true; h.controller.references = [other];
+  h.setAPI(async () => ++calls === 1 ? waiting.promise : { registry: { available: true } });
+  const previous = h.controller.refreshHealth();
+  await h.controller.select(other.id); await h.controller.refreshHealth();
+  waiting.reject(new Error('Old health failure')); await previous;
+  assert.equal(h.controller.health.registry.available, true); assert.equal(other.registeredFresh, true);
+  assert.equal(h.controller.state().registryQuery.status, 'idle');
+});
+
+test('a UI file reader cannot adopt an unrelated view while awaiting public file text', async () => {
+  const h = setup(), file = deferred(), view = new ViewOperation(h.controller), other = reference('1', '2');
+  h.controller.references = [other];
+  const read = (async () => { const value = await file.promise; return view.change(() => h.controller.importPublic(value)); })();
+  const stale = assert.rejects(read, { code: 'VIEW_CHANGED' });
+  await h.controller.select(other.id);
+  view.followOwnedView(); // Rendering another view must not rebind the reader.
+  assert.equal(view.isCurrent(), false);
+  file.resolve(JSON.stringify(archive())); await stale;
+  assert.equal(h.controller.current, other);
+  assert.equal(h.cryptoCalls.filter(call => call.method === 'parse').length, 0);
+});
+
+test('UI view ownership follows its own import task but never another operation', async () => {
+  const h = setup(), view = new ViewOperation(h.controller), other = reference('1', '2');
+  h.controller.addEventListener('change', () => view.followOwnedView());
+  await view.change(() => h.controller.importPublic(JSON.stringify(other.archive)));
+  assert.equal(view.isCurrent(), true);
+  const third = reference('3', '4');
+  await h.controller.importPublic(JSON.stringify(third.archive));
+  view.followOwnedView();
+  assert.equal(view.isCurrent(), false);
+  await assert.rejects(view.change(() => h.controller.select(ID)), { code: 'VIEW_CHANGED' });
+  assert.equal(h.controller.current.id, third.id);
 });

@@ -1,3 +1,5 @@
+> Historical brand migration record. Its names, URLs and simulation/storage observations describe that earlier revision. Current QUNORIN display configuration and domain plans are in [QUNORIN migration](qunorin-migration.md).
+
 # MILONO Brand Migration
 
 Migration date: 2026-10-11.

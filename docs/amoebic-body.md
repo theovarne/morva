@@ -1,3 +1,5 @@
+> Retained pre-archive research model. It records the earlier console/simulation and is not the current cryptographic implementation. Current QUNORIN behavior is documented in the [README](../README.md) and its protocol references.
+
 # Amoebic body model
 
 > Historical amoebic renderer experiment. The current MILONO release uses the optimized tardigrade console; the results and interactions below apply to the earlier experiment, not current production. See [current interaction contract](../INTERACTION.md).

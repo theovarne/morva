@@ -1,8 +1,12 @@
-# MORVA — Mac 项目入口
+# QUNORIN — Mac 项目入口
 
-## 最新状态（2026-10-22）
+## 当前入口（2026-12-05）
 
-项目现名为 **MORVA**，标语为 **Form changes. Identity remains.**。新 Logo 使用用户提供的米白与陶土橙角色：双触角、双大眼、分节身躯；旧 CA 地址已清空。当前运行仍为浏览器本地模拟。`MILONO_*` 环境变量、`window.Milono` 和 `milono.simulation.v2` 存储键继续兼容；本机统一本地启动 ID 仍为 `milono`。
+当前产品为 **QUNORIN — Quantum Life Archive**，标语为 **Quantum-born. Identity endures.**。这是现有签名档案项目的展示更名：保留真实 `milono:` 身份、协议常量、`window.Milono`、`MILONO_*` 环境变量与原 IndexedDB/登记数据。源码远端仍为 `theovarne/morva`，网页 X/GitHub 入口为空。原正式域名仍为 `https://milono.xyz/`；本轮只准备 Preview，最终新域名尚未提供。
+
+按 [README](README.md) 和 [开发说明](docs/development.md) 运行当前 Node 24.x/Worker/API 项目。品牌兼容、域名恢复与回滚见 [迁移说明](docs/qunorin-migration.md)。
+
+## 历史机器迁移记录
 
 以下迁移记录及 [MAC_HANDOFF.md](MAC_HANDOFF.md) 保留历史状态，不能据此判断当前线上暂停或部署状态。
 

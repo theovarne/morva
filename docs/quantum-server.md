@@ -1,4 +1,6 @@
-# Quantum archive registry
+# QUNORIN quantum archive registry
+
+Configuration names below remain the existing `MILONO_*` compatibility values. The initial local-validation limitations are retained as historical scope; later real cloud/production results are recorded in [the dated lifecycle evidence](refinement-lifecycle.md). A prior cloud pass does not establish this rename Preview's current health.
 
 The incremental Node backend is `api/quantum.mjs`. It uses the same portable
 `lib/protocol.mjs` verifier as the browser. It never receives or stores specimen
@@ -103,7 +105,7 @@ The sole allowed QRNG endpoint is
 [`https://lfdr.de/qrng_api/qrng?length=32&format=HEX`](https://lfdr.de/qrng_api/qrng?length=32&format=HEX).
 [LfD's official documentation](https://www.lfdr.de/QRNG/) describes its ID Quantique
 Quantis PCIe hardware and an HTTP GET API returning `length` and `qrn`. Its
-documented length range is 1–2147483647 bytes; MILONO always requests exactly 32.
+documented length range is 1–2147483647 bytes; QUNORIN always requests exactly 32.
 The documentation and linked institutional contact/privacy pages reviewed on
 2026-12-04 did not state a request-frequency quota, availability SLA or an
 explicit commercial-use license. This is not evidence of unlimited use or an
@@ -118,10 +120,10 @@ It persists the collection before returning it. If either the real request or
 the persistence fails, creation receives an explicit failure.
 
 `collected_at` is the application's real UTC response-receipt time, not the
-hardware generation time. `collection_id` is a MILONO UUID, not a supplier job
+hardware generation time. `collection_id` is a QUNORIN collection UUID, not a supplier job
 ID. `sample_digest` is SHA-256 of the raw 32 bytes. LfD supplies no device-signed
 receipt in this API, so `provider_receipt` is `null`; neither the returned JSON
-nor MILONO's later signature independently certifies the physical process.
+nor QUNORIN's later signature independently certifies the physical process.
 
 Three live HTTPS requests successfully returned data and were saved into the
 local collection registry for read-only reference specimens:

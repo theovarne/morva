@@ -12,7 +12,7 @@ if (process.env.MILONO_TEST_URL && process.env.MILONO_TEST_URL.replace(/\/$/, ''
 process.env.MILONO_QA_SQLITE_PATH ||= join(tmpdir(), `milono-quantum-ui-${randomUUID()}.sqlite`);
 
 export default defineConfig({
-  testDir: './tests', testMatch: ['quantum-ui.spec.mjs','refinement-ui.spec.mjs'], workers: 1,
+  testDir: './tests', testMatch: ['quantum-ui.spec.mjs','refinement-ui.spec.mjs','qunorin-brand.spec.mjs'], workers: 1,
   fullyParallel: false, timeout: 180000, expect: { timeout: 30000 },
   use: {
     baseURL, headless: true, viewport: { width: 1440, height: 1000 },
@@ -26,7 +26,7 @@ export default defineConfig({
     env: {
       MILONO_PORT: '4187', MILONO_PUBLIC_ORIGIN: baseURL, MILONO_ALLOWED_ORIGINS: baseURL,
       MILONO_BINDING_DOMAIN: '127.0.0.1:4187', MILONO_SQLITE_PATH: process.env.MILONO_QA_SQLITE_PATH,
-      UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', VERCEL: '', NODE_ENV: 'test',
+      UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', KV_REST_API_URL: '', KV_REST_API_TOKEN: '', VERCEL: '', NODE_ENV: 'test',
     },
     url: `${baseURL}/api/quantum?op=health`, reuseExistingServer: false, timeout: 30000,
   },

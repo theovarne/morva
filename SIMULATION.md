@@ -1,4 +1,6 @@
-# MORVA Simulation Boundary
+> Retained pre-archive research model. It records the earlier console/simulation and is not the current cryptographic implementation. Current QUNORIN behavior is documented in the [README](README.md) and its protocol references.
+
+# QUNORIN Simulation Boundary
 
 The active website runs **SIMULATED STATE**, not **EXTERNALLY VERIFIED STATE**. This distinction applies to every specimen, root, commitment, proof label and transition shown by the console.
 

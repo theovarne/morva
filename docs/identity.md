@@ -1,6 +1,6 @@
-# MILONO identity and continuity
+# QUNORIN identity and continuity
 
-MILONO separates a reproducible public body from the secret authority that signs its history. This implemented archive model replaces the earlier proposed coupling `W = HKDF(sk)`; that earlier research material remains in Git history.
+QUNORIN separates a reproducible public body from the secret authority that signs its history. This implemented archive model replaces the earlier proposed coupling `W = HKDF(sk)`; that earlier research material remains in Git history.
 
 ## Public body and fixed individual
 

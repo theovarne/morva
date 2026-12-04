@@ -110,7 +110,7 @@ async function create(page) {
   await page.locator('#save-consent').check();
   await page.locator('#dialog-submit').click();
   await expect(page.locator('#action-dialog')).not.toBeVisible({ timeout: 120000 });
-  await expect(page.locator('#registry-result')).toHaveText('Latest registered with MILONO');
+  await expect(page.locator('#registry-result')).toHaveText('Latest registered with QUNORIN');
   await expect(page.locator('#live-state')).toHaveText('ACTIVE');
   await expect(page.locator('#live-epoch')).toHaveText('0');
 }
@@ -128,8 +128,8 @@ async function downloadJSON(page, button, testInfo, fileName) {
 test('reference archive, public-only API, genome/canvas/terminal and rejected tamper copy', async ({ page }) => {
   const errors = captureErrors(page); await ready(page);
   await captureReference(page, 'desktop');
-  await expect(page).toHaveTitle(/MILONO/);
-  await expect(page.locator('.brand')).toHaveText(/milono/i);
+  await expect(page).toHaveTitle(/QUNORIN/);
+  await expect(page.locator('.brand')).toHaveText(/qunorin/i);
   await expect(page.locator('#contract-address')).toBeEmpty();
   await expect(page.locator('#live-view')).toHaveText('Reference / read-only');
   await expect(page.locator('#seal-button')).toBeDisabled();
@@ -201,7 +201,7 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
   await page.locator('#seal-button').click();
   await expect(page.locator('#live-state')).toHaveText('TUN', { timeout: 90000 });
   await expect(page.locator('#live-epoch')).toHaveText('1');
-  await expect(page.locator('#registry-result')).toHaveText('Latest registered with MILONO');
+  await expect(page.locator('#registry-result')).toHaveText('Latest registered with QUNORIN');
   await expect(page.locator('#registry-result')).not.toHaveAttribute('data-phase','error');
   const sealed = await downloadJSON(page, '#export-archive', testInfo, 'sealed-public-archive.json');
   expect(sealed.value.records.map(record => record.payload.record_type)).toEqual(['GENESIS', 'TUN']);
@@ -234,7 +234,7 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
   await page.locator('#key-password').fill(PASSWORD); await page.locator('#dialog-submit').click();
   await expect(page.locator('#action-dialog')).not.toBeVisible({ timeout: 90000 });
   await expect(page.locator('#key-status')).toHaveText('Matching signing key unlocked on this device');
-  await expect(page.locator('#registry-result')).toHaveText('Latest registered with MILONO');
+  await expect(page.locator('#registry-result')).toHaveText('Latest registered with QUNORIN');
   await page.locator('#verify-proof').click(); await expect(page.locator('#proof-result')).toHaveText('Signature valid');
   await terminal(page, 'wake');
   await expect(page.locator('#live-state')).toHaveText('ACTIVE', { timeout: 90000 });
@@ -294,7 +294,7 @@ test('rejected ownership preserves an encrypted draft and retries the same birth
   expect(absent.status()).toBe(404);
   await page.locator('.dialog-close').click();
   await page.locator('#retry-submission').click();
-  await expect(page.locator('#registry-result')).toHaveText('Latest registered with MILONO', { timeout: 120000 });
+  await expect(page.locator('#registry-result')).toHaveText('Latest registered with QUNORIN', { timeout: 120000 });
   await expect(page.locator('#live-state')).toHaveText('ACTIVE');
   const retried = await page.evaluate(() => window.Milono.getArchive());
   expect(retried.specimen_id).toBe(draft.specimen_id);
@@ -315,7 +315,7 @@ test('375px mobile reference remains usable without overflow and honors reduced 
     return { width: document.documentElement.scrollWidth, viewport: innerWidth, boxes, text: text.slice(0, 12) };
   });
   expect(layout.width, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport);
-  await expect(page.locator('.brand')).toBeVisible(); await expect(page.locator('.links')).toBeVisible();
+  await expect(page.locator('.brand')).toBeVisible(); await expect(page.locator('#social-links')).toBeHidden(); await expect(page.locator('#social-links a')).toHaveCount(0);
   await expect(page.locator('#contract-address')).toBeEmpty();
   await page.locator('#body-canvas').scrollIntoViewIfNeeded();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

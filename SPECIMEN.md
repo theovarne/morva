@@ -1,4 +1,6 @@
-# MORVA Specimens
+> Retained pre-archive research model. It records the earlier console/simulation and is not the current cryptographic implementation. See [Architecture](ARCHITECTURE.md) and [Protocol](PROTOCOL.md) for current QUNORIN behavior.
+
+# QUNORIN Specimens
 
 ## Definition
 

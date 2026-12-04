@@ -1,3 +1,5 @@
+> Retained pre-archive research model. It records the earlier console/simulation and is not the current cryptographic implementation. Current QUNORIN behavior is documented in the [README](../README.md) and its protocol references.
+
 # Body Derivation
 
 ## Purpose

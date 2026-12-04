@@ -1,4 +1,6 @@
-# MILONO Quantum Life Archive protocol v1
+# QUNORIN Quantum Life Archive protocol v1
+
+The public brand is QUNORIN. The v1 names and exact HKDF salt below retain their original bytes for signed-archive and key-backup compatibility; they are protocol values, not display branding.
 
 This file specifies the portable implementation in `lib/protocol.mjs` and its bounded parser in `lib/strict-json.mjs`. It describes implemented record checks, not a claim that a QRNG service, application registry, wallet, or Solana transaction has been contacted successfully.
 

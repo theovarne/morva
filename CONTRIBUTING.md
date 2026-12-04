@@ -1,6 +1,6 @@
-# Contributing to MORVA
+# Contributing to QUNORIN
 
-MORVA welcomes careful contributions to the research console, protocol specification, and documentation.
+QUNORIN welcomes careful contributions to the research console, protocol specification, and documentation.
 
 ## Research Posture
 
@@ -29,20 +29,21 @@ Changes to identity derivation, body derivation, commitment encoding, transition
 ## Repository Structure
 
 - `dist/` — deployed static research console;
-- `docs/` — focused research and implementation notes;
-- `scripts/` — dependency-free local validation and preview tools;
+- `docs/` — current implementation notes plus explicitly retained research history;
+- `lib/`, `api/` — portable protocol, wallet verification and durable registry;
+- `scripts/` — build, local validation and preview tools;
 - root Markdown files — project overview, architecture, protocol, specimen model, and security policy.
 
 The deployed site currently lives directly in `dist/`. Do not reorganize it merely to imitate a framework layout.
 
 ## Local Validation
 
-Use Node.js 22 or newer (Node.js 20 requires at least 20.11):
+Use Node.js 24.x:
 
 ```bash
 npm ci
 npx playwright install chromium
-npm run check
+npm run build
 npm test
 npm run dev
 ```
