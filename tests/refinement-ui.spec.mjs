@@ -160,9 +160,59 @@ test('initial, Explore, Verify and A/B/C preserve trusted anchors, grouped paths
   // Missing application registration is a separate observation, not a loss of
   // the manifest's trusted reference identity or a signature failure.
   await page.locator('#check-latest').click();
-  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'error');
-  await expect(page.locator('#registry-result')).toContainText('Not checked');
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'empty');
+  await expect(page.locator('#registry-result')).toHaveText('No registered archive found for this specimen.');
   await expect(page.locator('#known-identity-result')).toHaveText('Matches trusted birth anchor');
+  expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(original);
+  await page.locator('[data-reference="1"]').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'idle');
+  await expect(page.locator('#registry-result')).not.toContainText('No registered archive found');
+  await page.locator('[data-reference="0"]').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'idle');
+});
+
+test('registration service failure and a completed empty lookup remain distinct observations', async ({ page }) => {
+  await ready(page);
+  const original = await page.evaluate(() => window.Milono.getArchive());
+  const request = '**/api/quantum?op=archive&**';
+  await page.route(request, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'REGISTRY_UNAVAILABLE', message: 'Controlled QA registry outage.' } }) }));
+  await page.locator('#check-latest').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'error');
+  await expect(page.locator('#registry-result')).toContainText('Registration check failed');
+  await expect(page.locator('#registry-result')).not.toContainText('Not checked');
+  await expect(page.locator('#registry-result')).not.toContainText('No registered archive found');
+  await page.unroute(request);
+  await page.locator('#check-latest').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'empty');
+  await expect(page.locator('#registry-result')).toHaveText('No registered archive found for this specimen.');
+  await expect(page.locator('#live-signature')).toHaveText('Signature valid');
+  expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(original);
+});
+
+test('switching references and importing the same identity clear previous copy experiments and query feedback', async ({ page }) => {
+  await ready(page);
+  await page.locator('[data-tamper="signature"]').click();
+  await expect(page.locator('#tamper-diff')).toBeVisible();
+  await page.locator('#check-latest').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'empty');
+  await page.locator('[data-reference="1"]').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'idle');
+  await expect(page.locator('#tamper-diff')).not.toBeVisible();
+  await expect(page.locator('#tamper-details')).not.toBeVisible();
+  await expect(page.locator('#survival-integrity')).toHaveText('Not tested');
+  await expect(page.locator('#chamber-feedback')).toHaveText('');
+  await page.locator('[data-reference="0"]').click();
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'idle');
+  await expect(page.locator('#tamper-diff')).not.toBeVisible();
+  const original = await page.evaluate(() => window.Milono.getArchive());
+  await page.locator('[data-tamper="field"]').click();
+  await expect(page.locator('#tamper-diff')).toBeVisible();
+  await page.locator('#archive-file').setInputFiles({ name: 'qunorin-public-archive.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)) });
+  await expect(page.locator('#live-view')).toHaveText('Public import / read-only');
+  await expect(page.locator('#registry-result')).toHaveAttribute('data-phase', 'idle');
+  await expect(page.locator('#tamper-diff')).not.toBeVisible();
+  await expect(page.locator('#survival-integrity')).toHaveText('Not tested');
+  await expect(page.locator('#chamber-feedback')).toHaveText('');
   expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(original);
 });
 
@@ -249,7 +299,8 @@ test.describe('responsive touch linkage', () => {
       expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
       expect(layout.documentWidth,JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport);
-      await expect(page.locator('.links')).toBeVisible();
+      await expect(page.locator('#social-links')).toBeHidden();
+      await expect(page.locator('#social-links a')).toHaveCount(0);
     });
   }
 });

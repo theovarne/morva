@@ -3,12 +3,24 @@
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SITE_CONFIG } from '../dist/assets/site-config.js';
 const directory = resolve(import.meta.dirname, '../dist/brand');
-const mark = readFileSync(resolve(directory, 'morva-mark.png')).toString('base64');
+for (const field of ['name', 'slug', 'subtitle', 'tagline', 'assetVersion']) {
+  if (typeof SITE_CONFIG[field] !== 'string' || !SITE_CONFIG[field]) throw new Error(`Missing public brand configuration: ${field}`);
+}
+if (!/^[a-z0-9-]+$/.test(SITE_CONFIG.slug)) throw new Error('Invalid public brand asset slug.');
+const html = value => value.replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+// The approved raster master retains its historical filename for compatibility.
+// Copy its bytes for the current public name; never redraw or alter the mark.
+const master = readFileSync(resolve(directory, 'morva-mark.png'));
+writeFileSync(resolve(directory, `${SITE_CONFIG.slug}-mark.png`), master);
+const mark = master.toString('base64');
+const tagline = SITE_CONFIG.tagline.split(/(?<=[.!?])\s+/).map(part => html(part.toUpperCase())).join('<br>');
 const browser = await chromium.launch({executablePath: process.env.MILONO_CHROME || undefined});
 try {
   const page = await browser.newPage({deviceScaleFactor: 1});
-  const svg = readFileSync(resolve(directory, 'favicon.svg'), 'utf8');
+  const svg = readFileSync(resolve(directory, 'favicon.svg'), 'utf8').replace(/<title>[^<]*<\/title>/, `<title>${html(SITE_CONFIG.name)} organism mark</title>`);
+  writeFileSync(resolve(directory, 'favicon.svg'), svg);
   const frames = [];
   for (const size of [16, 32, 48]) {
     await page.setViewportSize({width: size, height: size});
@@ -41,7 +53,7 @@ try {
       img{display:block;width:100%;height:100%;object-fit:contain}
     </style><img src="data:image/png;base64,${mark}" alt="">`);
     await page.locator('img').evaluate(image => image.decode());
-    const name = size === 1024 ? 'morva-logo.png' : size === 180 ? 'apple-touch-icon.png' : `icon-${size}.png`;
+    const name = size === 1024 ? `${SITE_CONFIG.slug}-logo.png` : size === 180 ? 'apple-touch-icon.png' : `icon-${size}.png`;
     await page.screenshot({path: resolve(directory, name)});
   }
   await page.setViewportSize({width: 1200, height: 630});
@@ -51,8 +63,8 @@ try {
     img{width:430px;height:320px;object-fit:contain}h1{font-size:70px;letter-spacing:7px;margin:0 0 24px;font-weight:500}
     p{font-size:24px;color:#D9D1C9;line-height:1.5;margin:0}footer{margin-top:55px;font-family:monospace;font-size:15px;line-height:1.8;letter-spacing:2px}
     .signal{display:block;width:24px;height:3px;background:#CE6241;margin-bottom:20px}
-  </style><main><img src="data:image/png;base64,${mark}" alt=""><section><h1>MILONO</h1><p>Quantum Life Archive</p><footer><span class="signal"></span>QUANTUM-BORN.<br>IDENTITY ENDURES.</footer></section></main>`);
+  </style><main><img src="data:image/png;base64,${mark}" alt=""><section><h1>${html(SITE_CONFIG.name)}</h1><p>${html(SITE_CONFIG.subtitle)}</p><footer><span class="signal"></span>${tagline}</footer></section></main>`);
   await page.locator('img').evaluate(image => image.decode());
   await page.screenshot({path: resolve(directory, 'og-image.png')});
-  console.log('Brand exports: favicon 16/32/48 + ICO, Apple 180, full-logo icons 192/512, square logo 1024, OG 1200×630.');
+  console.log(`${SITE_CONFIG.name} exports (${SITE_CONFIG.assetVersion}): favicon 16/32/48 + ICO, Apple 180, full-logo icons 192/512, square logo 1024, OG 1200×630.`);
 } finally { await browser.close(); }

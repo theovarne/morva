@@ -31,7 +31,7 @@ Primary reference: [Microsoft Playwright repository](https://github.com/microsof
 
 ## Social Marks
 
-The GitHub mark links to the project; it is not the MORVA logo and does not imply endorsement. GitHub identifies its marks as its trademarks and provides social-link usage guidance in its [brand toolkit](https://brand.github.com/foundations/logo).
+Current public X/GitHub navigation is removed because its destinations are empty. Retained historical social artwork is not the QUNORIN logo and does not imply endorsement. GitHub identifies its marks as its trademarks and provides social-link usage guidance in its [brand toolkit](https://brand.github.com/foundations/logo).
 
 X's [brand toolkit](https://about.x.com/en/who-we-are/brand-toolkit) supplies its own trademark/resources guidance. The presence of an inline SVG does not establish that the project's MIT notice licenses that mark. Exact asset provenance should be confirmed before redistribution as an asset pack.
 

@@ -18,6 +18,30 @@ const knownIdentity = archive => Object.freeze({
   expectedPublicKey: archive?.records?.[0]?.payload?.data?.public_key,
 });
 
+// A UI operation may follow only a view committed by the controller task it
+// synchronously started. Merely rendering another selection never adopts it.
+export class ViewOperation {
+  constructor(controller) { this.controller = controller; this.revision = controller.viewRevision; this.specimenId = controller.current?.id; this.ownedOperation = null; }
+  isCurrent() { return this.revision === this.controller.viewRevision && this.specimenId === this.controller.current?.id; }
+  followOwnedView() {
+    const owned = this.ownedOperation;
+    if (owned && owned === this.controller.operation && owned.viewRevision === this.controller.viewRevision && owned.specimenId === this.controller.current?.id) {
+      this.revision = owned.viewRevision; this.specimenId = owned.specimenId;
+    }
+  }
+  async change(action) {
+    if (!this.isCurrent()) throw this.controller.staleView();
+    const revision = this.revision, previous = this.controller.operation, promise = action();
+    const owned = this.controller.operation !== previous && this.controller.operation?.status === 'running' ? this.controller.operation : null;
+    this.ownedOperation = owned;
+    const result = await promise;
+    const committed = owned?.viewRevision ?? revision + 1;
+    if (this.controller.viewRevision !== revision && this.controller.viewRevision !== committed) throw this.controller.staleView();
+    this.revision = this.controller.viewRevision; this.specimenId = this.controller.current?.id;
+    return result;
+  }
+}
+
 class CryptoWorker {
   constructor() {
     this.worker = new Worker(new URL('./crypto-worker.js', import.meta.url), { type: 'module' });
@@ -88,6 +112,11 @@ export class ArchiveController extends EventTarget {
     this.references = [];
     this.items = [];
     this.current = null;
+    this.viewRevision = 0;
+    this.selectionRequest = 0;
+    this.registryRequest = 0;
+    this.healthRequest = 0;
+    this.registryQuery = { status: 'idle', specimenId: null };
     this.handle = null;
     this.keyId = null;
     this.busy = false;
@@ -112,7 +141,21 @@ export class ArchiveController extends EventTarget {
       unlocked: Boolean(this.handle && archive && this.keyId === archive.specimen_id), activities: this.activities,
       network: SITE_CONFIG.network,
       capabilities: this.capabilities(), operation: this.operation, storageError: this.storageError || null,
+      viewRevision: this.viewRevision, registryQuery: this.registryQuery,
     };
+  }
+  viewContext() { return { item: this.current, revision: this.viewRevision }; }
+  isCurrentView(context) { return context.item === this.current && context.revision === this.viewRevision; }
+  staleView() { return Object.assign(new Error('The selected specimen changed. Start this operation again in its current view.'), { code: 'VIEW_CHANGED' }); }
+  assertCurrentView(context) { if (!this.isCurrentView(context)) throw this.staleView(); }
+  activate(item) {
+    this.current = item; this.viewRevision++; this.selectionRequest++; this.registryRequest++;
+    this.registryQuery = { status: 'idle', specimenId: item?.id || null };
+    if (this.busy && this.operation?.status === 'running') { this.operation.viewRevision = this.viewRevision; this.operation.specimenId = item?.id; }
+  }
+  registryResult(item, status, message = '') {
+    this.registryQuery = { status, specimenId: item.id, message, checkedAt: new Date().toISOString() };
+    this.emit();
   }
   capabilities() {
     const item = this.current, archive = item?.archive, record = archive?.records.at(-1);
@@ -191,13 +234,14 @@ export class ArchiveController extends EventTarget {
     return data;
   }
   async initialize() {
+    const selection = ++this.selectionRequest;
     // Opening the application never restores an unlocked signer handle.
     if (this.handle) await this.crypto.call('lock', { handle: this.handle });
     this.handle = null; this.keyId = null;
-    let selection;
+    let rememberedSelection;
     try {
       const saved = await this.db.all();
-      selection = saved.find(item => item.id === SELECTION_METADATA);
+      rememberedSelection = saved.find(item => item.id === SELECTION_METADATA);
       this.items = saved.filter(item => item.archive && !item.reference).map(item => ({ ...item, verification: null, registeredFresh: false }));
       for (const item of this.items) if (item.archive?.records?.[0]) this.personalAnchors.set(item.id, Object.freeze({ ...knownIdentity(item.archive), expectedSpecimenId: item.id }));
     } catch (error) { this.storageError = error.message; }
@@ -214,37 +258,49 @@ export class ArchiveController extends EventTarget {
         return item;
       }));
     } catch (error) { this.references = []; this.referenceError = error.message; }
-    this.current = this.references[0];
-    const priority = item => item.uncertain || item.pending ? 0 : unresolvedCheckpoint(item) ? 1 : item.id === selection?.specimen_id ? 2 : 3;
+    if (selection !== this.selectionRequest) throw this.staleView();
+    let selected = this.references[0];
+    const priority = item => item.uncertain || item.pending ? 0 : unresolvedCheckpoint(item) ? 1 : item.id === rememberedSelection?.specimen_id ? 2 : 3;
     const candidates = [...this.items].sort((a, b) => priority(a) - priority(b) || String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
     for (const item of candidates) {
       const checked = await this.verifyItem(item);
+      if (selection !== this.selectionRequest) throw this.staleView();
       item.verification = checked;
       if (checked.valid) {
-        this.current = item;
+        selected = item;
         if (unresolvedCheckpoint(item)) this.wallet.restoreCheckpoint?.(item.checkpointPending);
         break;
       }
     }
-    if (!this.current) throw new Error(this.referenceError || 'No valid saved or reference archive could be opened.');
+    if (!selected) throw new Error(this.referenceError || 'No valid saved or reference archive could be opened.');
+    this.activate(selected);
     this.emit(this.current?.reference ? 'Reference archive opened. Select an event or inspect its public genome.' : this.current?.pending || this.current?.uncertain ? 'Saved personal archive reopened with its fixed pending submission. Check its receipt before retrying; the signing key is locked.' : 'Saved personal archive reopened and locally verified. Its signing key remains locked.');
     await this.refreshHealth();
   }
   async refreshHealth() {
-    try { this.health = await this.api('health'); }
-    catch { this.health = { registry: { available: false }, source: { available: false }, network: SITE_CONFIG.network }; }
-    if (this.health?.registry?.available !== true && this.current) this.current.registeredFresh = false;
+    const request = ++this.healthRequest, view = this.viewContext();
+    let health;
+    try { health = await this.api('health'); }
+    catch { health = { registry: { available: false }, source: { available: false }, network: SITE_CONFIG.network }; }
+    if (request !== this.healthRequest) return;
+    this.health = health;
+    if (this.health?.registry?.available !== true && this.current && this.isCurrentView(view)) this.current.registeredFresh = false;
     this.emit();
   }
   async select(id) {
     if (this.busy) throw new Error('Wait for the current archive operation before changing specimens.');
     const item = [...this.references, ...this.items].find(candidate => candidate.id === id);
     if (!item) throw new Error('Archive not found on this device.');
+    const request = ++this.selectionRequest, view = this.viewContext();
     const checked = await this.verifyItem(item);
+    if (request !== this.selectionRequest || this.busy) throw this.staleView();
+    this.assertCurrentView(view);
     if (!checked.valid) throw new Error('This saved archive failed verification. The previous valid view was preserved.');
     item.verification = checked;
-    this.current = item;
+    this.activate(item);
+    const selected = this.viewContext();
     await this.rememberPersonalSelection(item);
+    this.assertCurrentView(selected);
     this.emit(item.reference ? 'Reference Specimen · read-only archive.' : 'Device archive opened and verified.');
     this.emit();
   }
@@ -260,13 +316,15 @@ export class ArchiveController extends EventTarget {
       if (!verification.valid) throw new Error('The requested registered archive failed verification.');
       const head = await this.api('head', null, { id });
       this.assertRegisteredHead(archive, head);
-      this.current = { id, archive, verification, registeredHead: head, registeredFresh: true, registryCheckedAt: new Date().toISOString(), reference: true, imported: true };
+      this.activate({ id, archive, verification, registeredHead: head, registeredFresh: true, registryCheckedAt: new Date().toISOString(), reference: true, imported: true });
+      this.registryResult(this.current, 'found');
       this.emit('Registered public archive opened read-only.');
     });
   }
   async task(operation, kind = 'archive') {
     if (this.busy) throw new Error('Wait for the current operation to finish.');
-    this.operation = { kind, status: 'running', message: this.message };
+    this.selectionRequest++; // A selection already awaiting verification cannot replace this operation's view.
+    this.operation = { kind, status: 'running', message: this.message, viewRevision: this.viewRevision };
     this.busy = true; this.emit();
     try {
       const result = await operation();
@@ -310,7 +368,7 @@ export class ArchiveController extends EventTarget {
       try { await this.persist(item); }
       catch (error) { await this.crypto.call('lock', { handle: signer.handle }); throw error; }
       if (this.handle) await this.crypto.call('lock', { handle: this.handle });
-      this.current = item; this.handle = signer.handle; this.keyId = item.id;
+      this.activate(item); this.handle = signer.handle; this.keyId = item.id;
       await this.rememberPersonalSelection(item);
       this.emit('Encrypted key and genesis draft saved on this device. Requesting wallet ownership…');
       return this.bindAndSubmit(item);
@@ -371,6 +429,7 @@ export class ArchiveController extends EventTarget {
     const saved = { ...item, archive, verification, registeredHead: result.head, registeredFresh: true, registryCheckedAt: new Date().toISOString(), receipt: result.receipt, draft: false, uncertain: false, pending: null, savedAt: new Date().toISOString() };
     // The registry result remains authoritative if device read-back fails.
     this.current = saved;
+    this.registryResult(saved, 'found');
     try { await this.persist(saved); }
     catch (error) { saved.saveUnconfirmed = true; this.emit(`Registered successfully; this device could not save its refreshed copy. ${error.message}`); throw error; }
     this.activity('Registered ' + archive.records.at(-1).payload.record_type);
@@ -429,11 +488,24 @@ export class ArchiveController extends EventTarget {
     return this.applyRegisteredSubmission(item, result);
   }
   async refreshRegisteredHead(item = this.current) {
+    if (!item || item.id !== this.current?.id) throw this.staleView();
+    const view = this.viewContext(), request = ++this.registryRequest;
+    const assertCurrent = () => { this.assertCurrentView(view); if (request !== this.registryRequest) throw this.staleView(); };
+    this.registryResult(item, 'checking', 'Checking the latest registered record…');
     item.registeredFresh = false;
-    const remote = await this.api('archive', null, { id: item.id });
+    let remote;
+    try { remote = await this.api('archive', null, { id: item.id }); }
+    catch (error) {
+      if (this.isCurrentView(view) && request === this.registryRequest) this.registryResult(item, error.status === 404 ? 'empty' : 'error', error.status === 404 ? 'No registered archive found for this specimen.' : error.message);
+      throw error;
+    }
+    assertCurrent();
+    try {
     const archive = remote.archive || remote;
     const head = remote.head || await this.api('head', null, { id: item.id });
+    assertCurrent();
     const verification = await this.crypto.call('verify', { archive, options: this.verificationOptions(item) });
+    assertCurrent();
     if (!verification.valid) throw new Error('Registered archive identity did not match this device.');
     this.assertRegisteredHead(archive, head);
     const pendingHash = item.pending?.request.record.record_hash;
@@ -444,10 +516,18 @@ export class ArchiveController extends EventTarget {
     // Preserve the exact signed bytes and idempotency key until acceptance is established.
     item.saveUnconfirmed = false;
     try { if (!item.reference) await this.persist(item); }
-    catch (error) { item.saveUnconfirmed = true; this.current = item; throw error; }
+    catch (error) { item.saveUnconfirmed = true; assertCurrent(); this.current = item; throw error; }
+    assertCurrent();
     this.current = item; this.emit(item.pending ? 'Checking submission · the fixed signed draft is retained for an idempotent retry.' : 'Latest registered history synchronized.');
+    this.registryResult(item, 'found');
     await this.rememberPersonalSelection(item);
+    // item may be a writable clone during unlock; compare the committed view.
+    if (this.current !== item || this.viewRevision !== view.revision || request !== this.registryRequest) throw this.staleView();
     return item;
+    } catch (error) {
+      if (this.current === item && this.viewRevision === view.revision && request === this.registryRequest || this.isCurrentView(view) && request === this.registryRequest) this.registryResult(item, 'error', error.message);
+      throw error;
+    }
   }
   assertRegisteredHead(archive, head) {
     const record = archive?.records?.at(-1);
@@ -458,9 +538,22 @@ export class ArchiveController extends EventTarget {
   async checkLatest() {
     this.requireCapability('checkLatest');
     return this.task(async () => {
+      const item = this.current, view = this.viewContext();
+      this.registryResult(item, 'checking', 'Checking the latest registered record…');
       await this.refreshHealth();
-      if (this.health?.registry?.available !== true) throw new Error('Archive registration is unavailable. The current locally verified archive was preserved.');
-      return this.refreshRegisteredHead(this.current);
+      this.assertCurrentView(view);
+      if (this.health?.registry?.available !== true) {
+        const message = 'Archive registration is unavailable. The current locally verified archive was preserved.';
+        this.registryResult(item, 'error', message); throw new Error(message);
+      }
+      try { return await this.refreshRegisteredHead(item); }
+      catch (error) {
+        if (error.status === 404 && this.isCurrentView(view) && this.registryQuery.status === 'empty') {
+          this.emit('No registered archive found for this specimen.');
+          return { status: 'empty', specimenId: item.id };
+        }
+        throw error;
+      }
     }, 'checkLatest');
   }
   async transition(type) {
@@ -499,7 +592,7 @@ export class ArchiveController extends EventTarget {
       if (!verification.valid) throw new Error(verification.checks.find(check => check.status === 'fail')?.message || 'Archive verification failed.');
       // Imported historical copies are separate read-only views, never overwrite a registered head.
       this.imported = { id: archive.specimen_id, archive, verification, imported: true, reference: true };
-      this.current = this.imported;
+      this.activate(this.imported);
       this.emit('Public archive verified and opened read-only. Importing does not restore signing authority.');
       return verification;
     }, 'import');
@@ -522,12 +615,14 @@ export class ArchiveController extends EventTarget {
       try { if (!writable.draft) await this.refreshRegisteredHead(writable); }
       catch (error) { await this.crypto.call('lock', { handle: restored.handle }); throw error; }
       if (this.handle) await this.crypto.call('lock', { handle: this.handle });
-      this.handle = restored.handle; this.keyId = item.id; this.current = writable;
+      this.handle = restored.handle; this.keyId = item.id;
+      if (item.reference || item.imported) this.activate(writable); else this.current = writable;
+      if (writable.registeredFresh) this.registryResult(writable, 'found');
       await this.rememberPersonalSelection(writable);
       this.emit(writable.pending || writable.uncertain ? 'Matching key unlocked; the fixed pending submission must still be resolved before signing.' : writable.draft ? 'Matching draft key unlocked. Complete wallet ownership before registration.' : 'Matching key unlocked. Registered history synchronized before signing.');
     }, 'unlock');
   }
-  async lock() { if (this.handle) await this.crypto.call('lock', { handle: this.handle }); this.handle = null; this.keyId = null; this.emit('Signing key locked.'); }
+  async lock() { const handle = this.handle, keyId = this.keyId; if (handle) await this.crypto.call('lock', { handle }); if (this.handle === handle && this.keyId === keyId) { this.handle = null; this.keyId = null; this.emit('Signing key locked.'); } }
   async tamper(kind, index = 0) {
     if (!this.current?.archive) throw new Error('Open a valid archive first.');
     if (!['field', 'signature', 'gap', 'key'].includes(kind)) throw new Error('Choose a supported integrity experiment.');
@@ -565,7 +660,7 @@ export class ArchiveController extends EventTarget {
   download(value, suffix) {
     const blob = new Blob([typeof value === 'string' ? value : JSON.stringify(value, null, 2)], { type: 'application/json' });
     const link = document.createElement('a'); link.href = URL.createObjectURL(blob);
-    link.download = `milono-${this.current.id.slice(-12)}-${suffix}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    link.download = `${SITE_CONFIG.slug || 'qunorin'}-${this.current.id.slice(-12)}-${suffix}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   exportPublic() { this.requireCapability('exportPublic'); this.download(this.current.archive, 'public-archive'); this.activity('Public file exported'); this.emit('Public archive exported. Keep a separate copy of your encrypted key backup.'); }
   exportBackup() { this.requireCapability('exportBackup'); this.download(this.current.encryptedKey, 'encrypted-key'); this.emit('Encrypted key backup exported. Keep its password separately.'); }

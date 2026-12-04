@@ -1,4 +1,4 @@
-import { ArchiveController, easternTime, shortHash, bytesOf } from './archive-store-source.mjs';
+import { ArchiveController, ViewOperation, easternTime, shortHash, bytesOf } from './archive-store-source.mjs';
 import { ArchiveVisuals } from './visuals-source.mjs';
 import { SITE_CONFIG } from './site-config.js';
 import { validateMintAccount, createRpcClient, explorerUrl } from '../../lib/solana.mjs';
@@ -8,10 +8,11 @@ const text = (id,value) => { const node=byId(id); if(node) node.textContent=valu
 const controller=new ArchiveController();
 let ledgerIndex=0,selectedTrace='source',fingerprintKey='',selectedByte=0,dialogMode='create',keyFile=null;
 let activeOperation=null,ledgerIdentity='',ledgerFollowLatest=false,selectionPinned=false,selectionNode=0,walletReturnScope='creation';
+let feedbackView=-1;
 const exportsByHead=new Map();
 const eventLabel=type=>({GENESIS:'Birth',TUN:'Enter Tun',WAKE:'Wake Specimen'}[type] || type);
 const exportBytes=archive=>new TextEncoder().encode(JSON.stringify(archive,null,2)).length;
-const labels={schema:'Archive format',body:'Public body reproduced',identity:'Birth identity',known_identity:'Known identity anchor',record_hashes:'Signed content hashes',signatures:'Record signature',history:'History linked',ownership:'Wallet ownership proof',registry:'Latest registered with MILONO',checkpoint:'Solana checkpoint'};
+const labels={schema:'Archive format',body:'Public body reproduced',identity:'Birth identity',known_identity:'Known identity anchor',record_hashes:'Signed content hashes',signatures:'Record signature',history:'History linked',ownership:'Wallet ownership proof',registry:`Latest registered with ${SITE_CONFIG.name}`,checkpoint:'Solana checkpoint'};
 const appendTerminal=(message,error=false)=>{
   const line=document.createElement('div');line.className='terminal-entry'+(error?' is-error':'');line.textContent=message;
   const output=byId('terminal-output');output.append(line);while(output.children.length>100)output.firstElementChild.remove();output.scrollTop=output.scrollHeight;
@@ -31,23 +32,27 @@ function recoveryHint() {
 }
 async function run(operation,{scope='archive',pending='Working…',success,next=''}={}) {
   if(activeOperation){feedback(scope,'error','Another operation is still running.','Wait for its result before trying again.');return null;}
-  const token={scope,lastMessage:controller.message};activeOperation=token;
+  const token={scope,lastMessage:controller.message,view:new ViewOperation(controller)};activeOperation=token;
+  const current=()=>activeOperation===token&&token.view.isCurrent();
+  const changeView=action=>token.view.change(action);
   feedback(scope,'busy',pending);render();
   try {
-    const result=await operation();
+    const result=await operation({isCurrent:current,changeView});
+    if(!current())return null;
     const message=typeof success==='function'?success(result):success || controller.message;
     const failed=(scope==='verification'&&result?.valid===false)||['failed','expired','rejected'].includes(result?.status);
     const pendingResult=['pending','approval_pending','status_unknown'].includes(result?.status);
-    feedback(scope,failed?'error':pendingResult?'pending':'success',message,pendingResult?'Keep the original transaction and check its status before another attempt.':next);
+    feedback(scope,failed?'error':pendingResult?'pending':result?.status==='empty'?'empty':'success',message,pendingResult?'Keep the original transaction and check its status before another attempt.':next);
     return result;
   } catch(error) {
+    if(error.code==='VIEW_CHANGED'||!current())return null;
     controller.emit(error.message);feedback(scope,'error',error.message,recoveryHint());
     if(scope!=='terminal')appendTerminal(error.message,true);
     return null;
   } finally {
     if(activeOperation===token)activeOperation=null;
     render();
-    if(byId('action-dialog').open&&['creation','key'].includes(scope))byId('key-password').focus();
+    if(token.view.isCurrent()&&byId('action-dialog').open&&['creation','key'].includes(scope))byId('key-password').focus();
   }
 }
 function identifier(node,value) {
@@ -137,6 +142,15 @@ function renderLedger(archive) {
 }
 function render() {
   const state=controller.state(),{current,archive,record,body,wallet,health}=state;
+  if(feedbackView!==state.viewRevision){
+    feedbackView=state.viewRevision;
+    for(const scope of ['creation','origin','verification','chamber','states','archive','key','lifecycle','checkpoint'])feedback(scope,'idle','');
+    text('dialog-feedback','');
+    text('survival-integrity','Not tested');text('survival-stability','Original copy');text('survival-margin','Unchanged');text('survival-state',record?.payload.state || '—');
+    text('chamber-message','Test a copy of this specimen. Its signed archive remains unchanged.');
+    byId('tamper-position').value='0';byId('tamper-diff').hidden=true;byId('tamper-diff').replaceChildren();byId('tamper-details').hidden=true;byId('tamper-checks').replaceChildren();
+    keyFile=null;
+  }
   const busy=state.busy||Boolean(activeOperation),caps=state.capabilities || {};
   text('operation-status',state.message);text('wallet-status',wallet.connected?`SOLANA DEVNET · ${wallet.walletName} · ${shortHash(wallet.address,8)}`:'SOLANA DEVNET · WALLET DISCONNECTED');
   byId('connect-wallet').textContent=wallet.connected?'Disconnect wallet':'Connect wallet';
@@ -163,10 +177,10 @@ function render() {
   text('metabolism-reserve',`${bytesOf(archive).toLocaleString('en-US')} bytes`);text('metrics-export-size',`${exportBytes(archive).toLocaleString('en-US')} bytes`);text('metrics-signatures',`${verification?.signatureBytes?.toLocaleString('en-US') || '—'} bytes`);text('metabolism-current',verification?`${verification.durationMs.toFixed(1)} ms`:'Not measured');text('metabolism-average',archive.records.length);text('metabolism-mode',controller.activities[0]?.message || 'Archive opened');
   text('proof-commitment',shortHash(archive.records[0].record_hash));text('proof-weight-root',shortHash(record.payload.body_digest));text('proof-public-key',shortHash(archive.records[0].payload.data.public_key));text('proof-result',signatureStatus(verification));
   const headMatches=current.registeredFresh===true&&current.registeredHead?.record_hash===record.record_hash;
-  let registryCheck=registryChecks.get(archive.specimen_id);
-  if(registryCheck?.phase==='error'&&current.registeredFresh&&current.registryCheckedAt>registryCheck.at){registryChecks.delete(archive.specimen_id);registryCheck=null;}
-  text('registry-result',registryCheck?.phase==='busy'?registryCheck.message:registryCheck?.phase==='error'?`Not checked · ${registryCheck.message}`:headMatches?'Latest registered with MILONO':current.draft?'Not registered':current.registeredHead?'Cached registration / check latest':'Not checked');
-  byId('registry-result').dataset.phase=registryCheck?.phase || 'idle';
+  const registryCheck=state.registryQuery?.specimenId===archive.specimen_id?state.registryQuery:{status:'idle'};
+  const registryStatus=registryCheck.status;
+  text('registry-result',registryStatus==='checking'?'Checking the latest registered record…':registryStatus==='empty'?'No registered archive found for this specimen.':registryStatus==='error'?`Registration check failed · ${registryCheck.message}`:registryStatus==='found'&&headMatches?`Latest registered with ${SITE_CONFIG.name}`:current.draft?'Not registered':current.registeredHead?'Cached registration / check latest':'Not checked');
+  byId('registry-result').dataset.phase=registryStatus;
   const identityCheck=verification?.checks.find(check=>check.id==='known_identity');
   text('known-identity-result',identityCheck?.status==='pass'?'Matches trusted birth anchor':identityCheck?.status==='fail'?'Does not match known identity':'No trusted identity supplied');
   text('checkpoint-result',current.freshCheckpoint?.status==='confirmed'?`Solana checkpoint confirmed / ${shortHash(current.checkpointPending?.recordHash || current.checkedCheckpoint?.recordHash)}`:archive.checkpoints.length?'Receipt attached / RPC not checked':'No confirmed checkpoint');
@@ -180,7 +194,7 @@ function render() {
   text('archive-mode',current.imported?'Public import · read-only. Restore its matching encrypted key to regain signing authority.':current.reference?'Reference view · read-only. You can export or import a public file, or open your saved specimen below.':'Personal specimen · keep a public archive and its encrypted key backup as separate files.');
   const list=byId('archive-list');list.replaceChildren();
   if(!state.items.length){const p=document.createElement('p');p.className='module-intro';p.textContent='No personal specimen is saved here. Import a public archive to inspect it, or create your own when registration is available.';list.append(p);}
-  for(const item of state.items){const button=document.createElement('button');button.type='button';button.disabled=busy;button.setAttribute('aria-current',String(item.id===current.id));button.textContent=`${item.draft?'DRAFT':item.archive.records.at(-1).payload.state} · ${shortHash(item.id,10)} · ${item.archive.records.length} signed events`;button.addEventListener('click',()=>run(()=>controller.select(item.id),{scope:'archive',pending:'Opening and verifying your saved specimen…',success:'Personal specimen opened and locally verified.',next:'Unlock its key when you want to sign another state.'}));list.append(button);}
+  for(const item of state.items){const button=document.createElement('button');button.type='button';button.disabled=busy;button.setAttribute('aria-current',String(item.id===current.id));button.textContent=`${item.draft?'DRAFT':item.archive.records.at(-1).payload.state} · ${shortHash(item.id,10)} · ${item.archive.records.length} signed events`;button.addEventListener('click',()=>run(({changeView})=>changeView(()=>controller.select(item.id)),{scope:'archive',pending:'Opening and verifying your saved specimen…',success:'Personal specimen opened and locally verified.',next:'Unlock its key when you want to sign another state.'}));list.append(button);}
   const conditions=[['seal-button','seal'],['wake-button','wake'],['anchor-checkpoint','anchor'],['check-latest','checkLatest'],['retry-submission','retry'],['unlock-key','unlock'],['export-archive','exportPublic'],['export-key','exportBackup']];
   for(const [id,action] of conditions){byId(id).disabled=busy||caps[action]?.allowed!==true;byId(id).title=caps[action]?.reason || '';}
   byId('lock-key').disabled=busy||!state.unlocked;byId('import-key').disabled=busy||Boolean(current.reference&&!current.imported);
@@ -195,7 +209,7 @@ function render() {
   text('status-format',archive.schema_version);text('status-source',easternTime(archive.records[0].payload.data.source.collected_at));text('status-saved',easternTime(current.savedAt));text('status-check',verification?`${signatureStatus(verification)} / ${verification.durationMs.toFixed(1)} ms`:'Not checked');text('status-network','Solana devnet');text('status-registry',health?.registry?.available?'Available':'Currently unavailable');
 }
 const visuals=new ArchiveVisuals(controller);
-controller.addEventListener('change',()=>{if(activeOperation&&controller.message!==activeOperation.lastMessage){activeOperation.lastMessage=controller.message;feedback(activeOperation.scope,'busy',controller.message);}render();});
+controller.addEventListener('change',()=>{activeOperation?.view.followOwnedView();render();if(activeOperation&&activeOperation.view.isCurrent()&&controller.message!==activeOperation.lastMessage){activeOperation.lastMessage=controller.message;feedback(activeOperation.scope,'busy',controller.message);}});
 
 function updateTamperTarget() {
   const archive=controller.state().archive;if(!archive)return;
@@ -220,10 +234,10 @@ function showExperiment(result) {
   byId('tamper-checks').replaceChildren(...failures.map(check=>{const li=document.createElement('li');li.textContent=`${check.id}: ${check.message}`;return li;}));
 }
 function testCopy(kind,scope='chamber') {
-  return run(async()=>{const result=await controller.tamper(kind,Number(byId('tamper-position').value));showExperiment(result);return result;},{scope,pending:'Checking the modified copy…',success:result=>result.valid?'The copy passed its checks.':'The changed copy was rejected. Your original archive is unchanged.',next:'Try another change, or reset the copy.'});
+  return run(async({isCurrent})=>{const result=await controller.tamper(kind,Number(byId('tamper-position').value));if(isCurrent())showExperiment(result);return result;},{scope,pending:'Checking the modified copy…',success:result=>result.valid?'The copy passed its checks.':'The changed copy was rejected. Your original archive is unchanged.',next:'Try another change, or reset the copy.'});
 }
 function resetCopy(scope='chamber') {
-  return run(async()=>{const result=await controller.verify(structuredClone(controller.state().archive));showExperiment(result);text('chamber-message','Original copy restored and checked. No signed event was added.');return result;},{scope,pending:'Restoring and checking an original copy…',success:'Original copy restored. The specimen and its history are unchanged.',next:'Choose a record and try another test.'});
+  return run(async({isCurrent})=>{const result=await controller.verify(structuredClone(controller.state().archive));if(isCurrent()){showExperiment(result);text('chamber-message','Original copy restored and checked. No signed event was added.');}return result;},{scope,pending:'Restoring and checking an original copy…',success:'Original copy restored. The specimen and its history are unchanged.',next:'Choose a record and try another test.'});
 }
 function openKeyDialog(mode) {
   dialogMode=mode;const create=mode==='create';
@@ -258,16 +272,11 @@ function exportArchive() {
   controller.exportPublic();const state=controller.state();exportsByHead.set(state.record.record_hash,{at:new Date().toISOString(),bytes:exportBytes(state.archive)});
   controller.emit('Public archive download prepared. No signing authority is included.');
 }
-const registryChecks=new Map();
-async function checkLatest() {
-  const id=controller.state().archive.specimen_id;registryChecks.set(id,{phase:'busy',message:'Checking the latest registered record…',at:new Date().toISOString()});render();
-  try{const result=await controller.checkLatest();registryChecks.set(id,{phase:'success'});return result;}
-  catch(error){registryChecks.set(id,{phase:'error',message:error.message,at:new Date().toISOString()});throw error;}
-}
+const checkLatest=()=>controller.checkLatest();
 byId('refresh-services').addEventListener('click',()=>run(async()=>{await controller.refreshHealth();return controller.health;},{scope:'creation',pending:'Checking registration service…',success:health=>health.registry?.available?'Registration is available. Connect a Solana wallet to create your specimen.':'Registration is still unavailable. Public browsing and archive verification are available.'}));
 byId('connect-wallet').addEventListener('click',()=>run(async()=>{if(controller.wallet.getState().connected){await controller.wallet.disconnect();controller.emit('Wallet disconnected. Your encrypted archive remains on this device.');}else connectWallet();},{scope:'creation',pending:'Checking your wallet connection…'}));
 byId('create-specimen').addEventListener('click',()=>run(()=>beginCreation(),{scope:'creation',pending:'Preparing specimen creation…'}));
-byId('explore-specimen').addEventListener('click',()=>run(async()=>{if(controller.references[0])await controller.select(controller.references[0].id);byId('live-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});},{scope:'creation',pending:'Opening and verifying Reference A…',success:'Reference A opened with its trusted birth identity.',next:'Inspect its origin, body and saved history.'}));
+byId('explore-specimen').addEventListener('click',()=>run(async({changeView})=>{if(controller.references[0])await changeView(()=>controller.select(controller.references[0].id));byId('live-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});},{scope:'creation',pending:'Opening and verifying Reference A…',success:'Reference A opened with its trusted birth identity.',next:'Inspect its origin, body and saved history.'}));
 document.querySelector('.dialog-close').addEventListener('click',()=>byId('action-dialog').close());
 document.querySelector('.wallet-close').addEventListener('click',()=>byId('wallet-dialog').close());
 byId('wallet-continue-public').addEventListener('click',()=>{byId('wallet-dialog').close();feedback('creation','idle','Public browsing remains available without a wallet.','Explore a reference specimen or import a public archive.');});
@@ -275,11 +284,11 @@ byId('action-dialog').addEventListener('close',()=>{byId('key-password').value='
 byId('action-form').addEventListener('submit',event=>{
   event.preventDefault();const password=byId('key-password').value,backup=keyFile;
   const create=dialogMode==='create';
-  run(async()=>{try{
-    if(create){const current=controller.state().current;if(current?.draft&&!current.reference)await controller.retry();else await controller.create(password);}
-    else await controller.unlock(password,backup || undefined);
+  run(async({changeView})=>{try{
+    if(create){const current=controller.state().current;if(current?.draft&&!current.reference)await changeView(()=>controller.retry());else await changeView(()=>controller.create(password));}
+    else await changeView(()=>controller.unlock(password,backup || undefined));
     byId('action-dialog').close();
-  }catch(error){text('dialog-feedback',error.message);if(create&&controller.state().current?.draft)text('dialog-submit','Retry saved draft');throw error;}
+  }catch(error){if(error.code==='VIEW_CHANGED')throw error;text('dialog-feedback',error.message);if(create&&controller.state().current?.draft)text('dialog-submit','Retry saved draft');throw error;}
   finally{byId('key-password').value='';}},{scope:create?'creation':'key',pending:create?'Creating and saving your specimen…':'Checking the encrypted backup and registered history…',next:create?'Your specimen is selected. Enter Tun to save its next state.':'Continue your saved specimen from the Lifecycle area.'});
 });
 const transition=(type,scope='lifecycle')=>run(()=>controller.transition(type),{scope,pending:type==='TUN'?'Signing and saving a TUN snapshot…':'Verifying and signing a WAKE event…',success:()=>controller.message,next:type==='TUN'?'Export the public archive and keep its key backup separately.':'Your specimen continues the same signed history.'});
@@ -295,15 +304,15 @@ byId('unlock-key').addEventListener('click',()=>openKeyDialog('unlock'));
 byId('import-archive').addEventListener('click',()=>byId('archive-file').click());
 byId('import-key').addEventListener('click',()=>byId('key-file').click());
 byId('archive-file').addEventListener('change',event=>{
-  const input=event.target;run(async()=>{try{const file=input.files[0];if(!file)return;if(file.size>10*1024*1024)throw new Error('Archive exceeds the 10 MiB limit.');await controller.importPublic(await file.text());}finally{input.value='';}},{scope:'archive',pending:'Reading and verifying the public file…',success:'Public archive verified and opened read-only.',next:'Inspect or export it. A matching encrypted backup is required to restore signing authority.'});
+  const input=event.target;run(async({isCurrent,changeView})=>{try{const file=input.files[0];if(!file)return;if(file.size>10*1024*1024)throw new Error('Archive exceeds the 10 MiB limit.');const value=await file.text();if(!isCurrent())return;await changeView(()=>controller.importPublic(value));}finally{input.value='';}},{scope:'archive',pending:'Reading and verifying the public file…',success:'Public archive verified and opened read-only.',next:'Inspect or export it. A matching encrypted backup is required to restore signing authority.'});
 });
 byId('key-file').addEventListener('change',event=>{
-  const input=event.target;run(async()=>{try{const file=input.files[0];if(!file)return;if(file.size>16384)throw new Error('Key backup exceeds the supported size.');const backup=await file.text();openKeyDialog('unlock');keyFile=backup;}finally{input.value='';}},{scope:'key',pending:'Opening the encrypted key-backup file…',success:'Encrypted backup selected. Enter its password in the dialog.'});
+  const input=event.target;run(async({isCurrent})=>{try{const file=input.files[0];if(!file)return;if(file.size>16384)throw new Error('Key backup exceeds the supported size.');const backup=await file.text();if(!isCurrent())return;openKeyDialog('unlock');keyFile=backup;}finally{input.value='';}},{scope:'key',pending:'Opening the encrypted key-backup file…',success:'Encrypted backup selected. Enter its password in the dialog.'});
 });
 byId('anchor-checkpoint').addEventListener('click',()=>run(()=>controller.anchor(controller.state().archive?.records[ledgerIndex]?.record_hash),{scope:'checkpoint',pending:'Review the selected record’s devnet Memo in your bound wallet…'}));
 byId('check-checkpoint').addEventListener('click',()=>run(()=>controller.checkCheckpoint(),{scope:'checkpoint',pending:'Checking the original transaction’s network, signer, Memo and confirmation…'}));
 for(const node of document.querySelectorAll('[data-trace]'))node.addEventListener('click',()=>inspectTrace(node.dataset.trace));
-for(const node of document.querySelectorAll('[data-reference]'))node.addEventListener('click',()=>run(()=>controller.select(controller.references[Number(node.dataset.reference)]?.id),{scope:'origin',pending:'Opening and checking the reference birth identity…',success:'Reference specimen opened with its matching trusted birth anchor.'}));
+for(const node of document.querySelectorAll('[data-reference]'))node.addEventListener('click',()=>run(({changeView})=>changeView(()=>controller.select(controller.references[Number(node.dataset.reference)]?.id)),{scope:'origin',pending:'Opening and checking the reference birth identity…',success:'Reference specimen opened with its matching trusted birth anchor.'}));
 window.addEventListener('milono:genome-selection',event=>{const index=event.detail?.byteIndex;if(Number.isInteger(index))inspectByte(index,true);});
 byId('ledger-previous').addEventListener('click',()=>{ledgerFollowLatest=false;ledgerIndex--;renderLedger(controller.state().archive);});
 byId('ledger-next').addEventListener('click',()=>{ledgerFollowLatest=false;ledgerIndex++;renderLedger(controller.state().archive);});
@@ -326,7 +335,8 @@ const commands={
 byId('terminal-form').addEventListener('submit',event=>{
   event.preventDefault();const command=byId('terminal-input').value.trim().toLowerCase();byId('terminal-input').value='';if(!command)return;
   const recognized=Object.hasOwn(commands,command)||/^inspect (source|identity|body|history)$/.test(command);
-  appendTerminal(recognized?`milono@archive:~$ ${command}`:'milono@archive:~$ [unrecognized command]');
+  const prompt=`${SITE_CONFIG.slug || 'qunorin'}@archive:~$`;
+  appendTerminal(recognized?`${prompt} ${command}`:`${prompt} [unrecognized command]`);
   run(async()=>{
     if(command.startsWith('inspect ')){
       const type=command.slice(8),state=controller.state(),values={source:state.archive?.records[0].payload.data.source,identity:{specimen_id:state.archive?.specimen_id,public_key:state.archive?.records[0].payload.data.public_key,genesis_hash:state.archive?.records[0].record_hash},body:state.body,history:state.archive?.records.map(record=>({sequence:record.payload.sequence,type:record.payload.record_type,record_hash:record.record_hash}))};
@@ -342,4 +352,5 @@ if(SITE_CONFIG.ca) run(async()=>{const checked=await validateMintAccount({rpc:cr
 byId('copy-contract-address').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(SITE_CONFIG.ca);byId('copy-contract-address').textContent='Copied';}catch{feedback('creation','error','The address could not be copied. Select its full value instead.');}});
 // A compatibility read API exposes public state only, never plaintext key material.
 window.Milono=Object.freeze({getArchive:()=>structuredClone(controller.state().archive),getState:()=>({specimenId:controller.state().archive?.specimen_id,state:controller.state().record?.payload.state,reference:Boolean(controller.state().current?.reference),busy:controller.busy}),verify:()=>controller.verify()});
-run(async()=>{await controller.initialize();const route=location.pathname.match(/^\/specimen\/(milono:[a-f0-9]{64})$/);if(route)await controller.openRegistered(route[1]);if(location.pathname==='/verify')byId('proof-title').scrollIntoView();},{scope:'bootstrap',pending:'Opening and verifying saved or reference archives…',success:()=>controller.message});
+window.Qunorin=window.Milono;
+run(async({changeView})=>{await changeView(()=>controller.initialize());const route=location.pathname.match(/^\/specimen\/(milono:[a-f0-9]{64})$/);if(route)await changeView(()=>controller.openRegistered(route[1]));if(location.pathname==='/verify')byId('proof-title').scrollIntoView();},{scope:'bootstrap',pending:'Opening and verifying saved or reference archives…',success:()=>controller.message});

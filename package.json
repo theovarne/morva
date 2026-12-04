@@ -1,8 +1,8 @@
 {
-  "name": "milono",
+  "name": "qunorin",
   "version": "0.1.0",
   "private": true,
-  "description": "MILONO Quantum Life Archive: traceable public bodies and post-quantum signed archives.",
+  "description": "QUNORIN Quantum Life Archive: traceable public bodies and post-quantum signed archives.",
   "license": "MIT",
   "homepage": "https://milono.xyz/",
   "repository": {
@@ -17,7 +17,7 @@
     "check": "node scripts/validate-quantum.mjs",
     "dev": "node scripts/serve.mjs",
     "test": "npm run test:unit && npm run test:browser",
-    "test:unit": "node --test tests/quantum-client.mjs tests/quantum-protocol.mjs tests/quantum-server*.mjs tests/quantum-wallet*.mjs",
+    "test:unit": "node --test tests/quantum-client.mjs tests/quantum-protocol.mjs tests/quantum-server*.mjs tests/quantum-wallet*.mjs tests/qunorin-build.mjs",
     "test:browser": "playwright test",
     "references:generate": "node scripts/generate-reference-archives.mjs",
     "test:interop": "node --test tests/quantum-interop.mjs",

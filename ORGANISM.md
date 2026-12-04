@@ -1,4 +1,6 @@
-# MORVA Organism Model
+> Retained pre-archive research model. It records the earlier console/simulation and is not the current cryptographic implementation. Current QUNORIN behavior is documented in the [README](README.md) and its protocol references.
+
+# QUNORIN Organism Model
 
 MORVA explores mutable form and persistent identity through computational and interface abstractions. It is not a biological simulation validated against living organisms.
 

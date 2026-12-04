@@ -1,12 +1,12 @@
-# MILONO — Quantum Life Archive
+# QUNORIN — Quantum Life Archive
 
 Quantum-born. Identity endures.
 
-MILONO creates a public digital tardigrade from a traceable 32-byte quantum-source sample, signs its birth and state records with SLH-DSA-SHA2-128s, and verifies portable archives. Solana devnet wallets provide a separate ownership binding and optional signed-record Memo checkpoint.
+QUNORIN creates a public digital tardigrade from a traceable 32-byte quantum-source sample, signs its birth and state records with SLH-DSA-SHA2-128s, and verifies portable archives. Solana devnet wallets provide a separate ownership binding and optional signed-record Memo checkpoint.
 
-[Project domain](https://milono.xyz/) · [Confirmed X account](https://x.com/ProjectMORVA) · [Source repository](https://github.com/theovarne/morva)
+[Current production domain](https://milono.xyz/)
 
-Runtime readiness is determined by the live service health and actual registration results. Deployment and release status belongs in the dated release evidence; a domain alone does not establish backend readiness. The confirmed social/repository destinations retain their existing names; the product brand is MILONO.
+Runtime readiness is determined by the live service health and actual registration results. Deployment and release status belongs in the dated release evidence; a domain alone does not establish backend readiness. The public X and GitHub destinations are empty, so the website exposes neither link. The actual source remote remains `theovarne/morva`; this rename does not rename that repository, alter its remote or change the existing Vercel source association. No final QUNORIN domain has been supplied. This round prepares and verifies a Preview; production promotion and domain migration wait for the owner's final domain.
 
 ## Implemented flow
 
@@ -51,7 +51,7 @@ Live wallet approvals, successful devnet transactions, cloud persistence and hos
 
 ## Evidence boundaries
 
-The LfD service describes Quantis PCIe hardware but returns no device-signed receipt. MILONO records its actual application acquisition time and sample; a specimen signature cannot independently prove the quantum physical process.
+The LfD service describes Quantis PCIe hardware but returns no device-signed receipt. QUNORIN records its actual application acquisition time and sample; a specimen signature cannot independently prove the quantum physical process.
 
 A valid signature proves signed content and its key relationship. It does not prove permanent storage, the latest application head, wallet ownership without the separate proof, or a confirmed chain checkpoint. The application uses CAS to select its registered history; the signature chain itself is not global consensus. TUN means a signed saved state, not protection for wallet funds.
 
@@ -61,6 +61,7 @@ The single CA slot is currently empty. No mint or mainnet transaction is configu
 
 | Topic | Current reference |
 | --- | --- |
+| Brand compatibility, Preview scope and future domain migration | [QUNORIN migration runbook](docs/qunorin-migration.md) |
 | System and data flow | [Architecture](ARCHITECTURE.md) |
 | Record/state overview | [Protocol](PROTOCOL.md) |
 | Exact encodings, parameters and vectors | [Quantum protocol v1](docs/quantum-protocol.md) |

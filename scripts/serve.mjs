@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
+import { SITE_CONFIG } from "../dist/assets/site-config.js";
 
 const root = resolve(import.meta.dirname, "..", "dist");
 const port = Number(process.env.MILONO_PORT || process.env.PORT || 4173);
@@ -63,5 +64,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`MILONO research console: http://127.0.0.1:${port}`);
+  console.log(`${SITE_CONFIG.name} research console: http://127.0.0.1:${port}`);
 });

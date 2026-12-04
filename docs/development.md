@@ -1,95 +1,32 @@
-# Development and Operations
+# QUNORIN development and operations
 
-## Stack and source layout
+Use Node 24.x. Install the locked dependencies with `npm ci`, run `npm run build`, then `npm run dev` and open `http://127.0.0.1:4173/`. The native HTML/CSS/Canvas source remains in `dist/`; the build bundles `ui-source.mjs` and the crypto Worker with esbuild. It also validates metadata, references and the root API layout. Do not replace this existing application with a new stack.
 
-The application is native HTML, CSS and JavaScript with Canvas 2D. No frontend framework, transpiler, backend or package runtime is required. The established editable source is in `dist/`; there is intentionally no duplicated `src/` or `public/` tree.
+The actual Git remote is still `theovarne/morva`. The website's public GitHub and X destinations are empty at the owner's request. No QUNORIN account, renamed remote or new purchased domain is assumed. A maintainer should use the already configured remote and existing Vercel project.
 
-| Path | Responsibility |
+| Path | Role |
 | --- | --- |
-| `dist/index.html` | Page content, official links and metadata |
-| `dist/assets/organism.js` | Provider, lifecycle, persistence, Terminal and telemetry |
-| `dist/assets/amoeba.js` | Retained alternative membrane experiment; not loaded by the current page |
-| `dist/assets/visuals.js` | Research instrument visualization and inspection |
-| `dist/assets/styles.css` | Layout and visual language |
-| `dist/vercel.json` | Production security headers |
-| `scripts/serve.mjs` | Loopback-only local preview |
-| `scripts/validate.mjs` | Repository, links, brand and basic secret checks |
-| `tests/` | Playwright browser regression tests |
+| `dist/index.html`, `dist/assets/styles.css` | Existing layout, static display copy and metadata |
+| `dist/assets/site-config.js` | Central display brand, real current URL, empty social links and empty CA |
+| `dist/assets/ui-source.mjs`, `archive-store-source.mjs` | UI, one archive state machine and existing IndexedDB persistence |
+| `dist/assets/crypto-worker-source.mjs` | Worker-held key generation, unlock, signing and encrypted backup |
+| `lib/protocol.mjs`, `lib/strict-json.mjs` | Fixed v1 crypto and strict public-file validation |
+| `lib/solana.mjs`, `dist/assets/wallet-source.mjs` | Devnet wallet binding and independently checked Memo evidence |
+| `api/quantum.mjs`, `lib/server/` | Registry API and durable SQLite/Redis storage |
+| `scripts/build-quantum.mjs`, `scripts/validate-quantum.mjs` | Current build and structural validation |
 
-## Install and run
+Local data lives in `.local/quantum.sqlite`, or the existing `MILONO_SQLITE_PATH`. The production cloud path requires the configured durable Redis service; see [backend configuration](quantum-server.md) and [.env.example](../.env.example). Credentials stay server-side. An unavailable registry does not become successful through a preview or a brand change.
 
-Use Node.js 22 or newer. Node.js 20.11+ can run the source, but CI targets 22.
+## Validation
 
-```bash
-git clone https://github.com/theovarne/morva.git
-cd morva
-npm ci
-npm run build
-npm run dev
-```
+Run `npm run test:unit`, `npm run test:interop` and `npm run test:browser` after building. Interoperability requires native SLH-DSA support in Node/OpenSSL. `npm test` runs ordinary unit and browser checks; `npm run test:acceptance` adds independent crypto verification.
 
-Open `http://localhost:4173`. `build` validates the existing static source; it does not bundle or regenerate `dist/`. Stop preview with Ctrl-C. The preview is a development server, not a production hosting service.
+Playwright uses its own **http://127.0.0.1:4187** server and a disposable SQLite path. Its real Worker/registration flows use an ephemeral QA Ed25519 wallet and replayed public source data; they must never target production. `MILONO_TEST_URL` rejects other origins. `MILONO_CHROME` can select an installed Chrome executable. Browser artifacts go under ignored `qa/test-results/`. New brand coverage uses 390, 430, 768 and 1440 widths; prior regression coverage remains active.
 
-## Tests
+The CI workflow performs locked installation, build/browser checks and its separate history secret scan. Local checks are not proof of a hosted database, real wallet extension or actual chain transaction. Keep public evidence separate from encrypted backups; never record keys, passwords, credentials or wallet seeds in logs/screenshots.
 
-```bash
-npx playwright install chromium
-npm test
-```
+## Preview and future domain release
 
-On Linux CI use `npx playwright install --with-deps chromium`. Tests launch their own preview on port 4184 unless `MILONO_TEST_URL` is set. Output is under ignored `qa/test-results/`.
+The current production URL remains `https://milono.xyz/`. This rename prepares a Preview while that production release and its data stay in place. Deploy from the repository root so the root API is included with `dist/`; do not deploy only the old static directory. Preserve the actual cloud data connection, Redis prefix, API origin allowlist and devnet configuration.
 
-The active suites are `tardigrade.spec.mjs`, `brand.spec.mjs` and `terminal.spec.mjs`. The retained amoeba and membrane-interaction suites are historical and excluded by the configuration. Run the build from a clean checkout or release snapshot: local untracked setup notes can intentionally trigger the machine-path/privacy validator and must not be published.
-
-| Environment variable | Purpose | Default |
-| --- | --- | --- |
-| `MILONO_PORT` | Manual preview port | 4173 |
-| `PORT` | Fallback preview port | 4173 |
-| `MILONO_CHROME` | Optional installed Chromium/Chrome executable | Playwright Chromium |
-| `MILONO_TEST_URL` | Explicit remote test origin | Isolated local preview |
-
-No `.env` is needed. There are no application API keys, RPC endpoints, wallet seeds, database credentials or deployment tokens. Do not add such material to browser source or tests.
-
-PowerShell example for an existing Chrome installation: set `MILONO_CHROME` to its executable path in your own shell, then run `npm test`. Do not commit machine-specific paths.
-
-## Continuous integration
-
-`.github/workflows/ci.yml` runs on pushes to main, pull requests and manual dispatch:
-
-1. **validate-and-test:** locked dependency install, static validation, Chromium setup and browser regression tests.
-2. **secret-scan:** full fetched Git history scanned with Gitleaks 8.30.1. The release archive is checked against its published SHA-256 checksum before execution.
-
-Actions are pinned to commit hashes, permissions are read-only, checkout credentials are not persisted, and failed browser artifacts expire after seven days. CI does not deploy and has no deployment secrets. The exact public localStorage namespace exception in `.gitleaks.toml` is not an exemption for arbitrary keys.
-
-Before publishing changes, run the scanner locally as well:
-
-```bash
-gitleaks git . --log-opts="--all" --redact
-gitleaks git . --staged --redact
-```
-
-The validator's keyword checks supplement, not replace, the history scan and manual review. No scanner proves absence of every possible secret. If real secret material is found, stop publication and follow [Security](../SECURITY.md).
-
-## Production deployment
-
-The official origin is `https://milono.xyz/`. The `www.milono.xyz` alias serves the same project; canonical and social metadata use the apex. The previous `www.ameba.life` domain remains available during migration. Vercel serves the contents of `dist/`; no build transformation or runtime environment variables are needed.
-
-For an authorized maintainer with Vercel CLI access:
-
-```bash
-cd dist
-vercel link
-vercel --prod
-```
-
-Select the **existing** project, not a new one. Confirm its current production domains before deploying. `.vercel/` contains account-specific linkage and stays ignored. The historical `.openai/hosting.json` is not the active production deployment path. Do not add hosting tokens to GitHub or the static website merely to run CI.
-
-After deployment check HTTPS, redirects, canonical URL, social-image origin, assets, browser errors, mobile layout and interactions. `MILONO_TEST_URL` can point the existing tests at the production origin for this verification.
-
-## Publication scope
-
-Website source, protocol notes, fixtures, tests and operational documentation are public. Legacy storage identifiers and dated historical verification notes may retain previous identifiers for compatibility and provenance; they do not define the current brand. Official links are validated against MORVA's current repository, domain and X account.
-
-No wallet, contract interaction or CA is required to run the project. The header includes a CA area whose address is intentionally empty; it has no wallet integration or contract lookup.
-
-Production was paused on 2026-10-11 and reopened at the owner's request on 2026-10-22. MORVA is the current brand, with an empty CA area. See [Mac migration handoff](../MAC_HANDOFF.md) for the historical transfer checklist; verify current production state before operational changes.
+No new domain has been provided. Do not write a guessed domain into canonical metadata, wallet authorization, CORS or redirects. The precise configuration inventory, recovery procedure and rollback conditions are in the [QUNORIN migration runbook](qunorin-migration.md). Historical Mac handoff and simulation reports describe their dates, not the current runtime.

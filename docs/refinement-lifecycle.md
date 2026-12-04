@@ -1,5 +1,7 @@
 # Lifecycle and interaction refinement — 2026-12-04
 
+Current brand: **QUNORIN**. This document preserves the 2026-12-04 refinement and release evidence under its then-current names. For the later display-only rename and domain plan, see [QUNORIN migration](qunorin-migration.md).
+
 This is an incremental refinement of the existing MILONO Quantum Life Archive. It keeps the HTML/CSS/Canvas presentation, cryptographic protocol, public archive schema and existing signed records. It does not create another project or treat a local test as a hosted release.
 
 ## Protocol compatibility and trust anchors

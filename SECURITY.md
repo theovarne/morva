@@ -1,23 +1,23 @@
-# MORVA Security
+# QUNORIN Security
 
 ## Experimental Status
 
-MORVA is experimental software. The current repository contains a browser-based research console and protocol documentation, not a production key-management, proof, or blockchain system.
+QUNORIN is experimental software. The current repository implements browser/Worker cryptography, a durable application registry and optional Solana devnet checkpoints. It is not an independently audited or FIPS-validated key-management system.
 
 Do not use the interface to custody significant funds, production credentials, sensitive identity material, or any private key whose compromise would cause harm.
 
 ## Current Security Boundary
 
-The deployed console:
+The current application:
 
-- uses deterministic public fixtures;
-- stores non-secret simulation state in browser `localStorage`;
-- has no backend in this repository;
-- has no live blockchain connection;
-- does not perform production Ed25519, HKDF, or zero-knowledge proof operations;
-- does not require a wallet connection.
+- derives public bodies from recorded 32-byte source samples using a fixed HKDF profile;
+- uses independent SLH-DSA keys held by a Worker while unlocked;
+- persists only encrypted key backups in the existing IndexedDB namespace;
+- strictly verifies public imports, record ancestry and matching-key restoration;
+- uses SQLite locally and configured durable Redis for hosted registration;
+- verifies separate Solana wallet ownership and optional devnet Memo evidence.
 
-Labels such as `VERIFIED`, hashes, commitments, and proof steps describe internal simulation consistency unless an external source is explicitly identified.
+Offline signature validity, source provenance, device read-back, latest application registration and fresh chain confirmation are different claims. Reference specimens are read-only; a public file does not restore signing authority. Imported chain attachments require independent RPC verification before fresh confirmation. The brand change preserves all existing protocol and storage identifiers.
 
 ## Secrets
 
@@ -39,7 +39,7 @@ If a secret enters Git history, stop. Removing the visible file is insufficient.
 
 ## Threat Model
 
-The protocol model couples identity and body to the same substrate. A future implementation must account for:
+The public source body is independent from the secret signing key. Reviews must account for:
 
 - substrate theft or unauthorized signing;
 - side-channel leakage during body derivation;
@@ -56,7 +56,7 @@ The protocol model couples identity and body to the same substrate. A future imp
 
 ## Cryptographic Implementation
 
-Future cryptographic code should:
+Cryptographic changes must:
 
 - use reviewed, maintained libraries;
 - publish a versioned cryptographic profile;
@@ -79,4 +79,4 @@ This repository does not publish a personal email address as a security contact.
 
 ## Supported Versions
 
-No release is currently designated production-supported. Security fixes may be applied to the latest revision of the experimental console and specification without backport guarantees.
+Release/deployment status belongs to the dated evidence and actual health checks. Security fixes target the latest implementation without a published long-term support or backport guarantee.

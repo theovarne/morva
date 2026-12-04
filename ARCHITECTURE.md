@@ -1,4 +1,4 @@
-# MILONO Quantum Life Archive architecture
+# QUNORIN Quantum Life Archive architecture
 
 This document describes the implemented archive revision. Earlier MORVA simulation architecture remains in Git history and is not the current cryptographic execution path.
 
@@ -34,7 +34,7 @@ The public source shapes the body. It never derives the secret signing key. The 
 | `dist/assets/archive-store-source.mjs` | One current specimen, draft/receipt recovery, IndexedDB read-back, import/export and signing authorization |
 | `dist/assets/crypto-worker-source.mjs` | Key generation/unlock, signing, public verification and encrypted backups in a Worker |
 | `dist/assets/wallet-source.mjs` | Actual Solana capability discovery, message signing and recoverable checkpoint attempts |
-| `dist/assets/site-config.js` | MILONO brand, confirmed destinations, fixed devnet and one optional CA |
+| `dist/assets/site-config.js` | QUNORIN display metadata, current public URL, empty social destinations, fixed devnet and one optional CA |
 
 `lib/protocol.mjs` is the portable record/crypto implementation. `lib/strict-json.mjs` checks raw import text before schema or signature processing. `lib/solana.mjs` constructs and independently verifies the supported Memo transaction shape. The browser build bundles native modules and the Worker separately; source files with bare npm imports are not standalone browser entry points.
 
@@ -80,6 +80,6 @@ These outcomes stay separate in the UI. Imported attachments do not become fresh
 
 The repository keeps the existing static stack and adds one root Node function. The static output is `dist/`, with the root `api/` function included separately. Node 24.x is the intended deployment major version. Vercel helpers are disabled to preserve raw JSON; the adapter also supports the platform's raw replay stream without touching its parsing getter. Large JSON responses use explicit streaming.
 
-Protocol limits are 10 MiB/512 signed records with strict field/size/cost bounds. New event requests are individually bounded. Creation needs real source access and writable durable storage; existing public verification does not. The current revision is preview-only. Configuration and external-service validation requirements are in [Backend](docs/quantum-server.md).
+Protocol limits are 10 MiB/512 signed records with strict field/size/cost bounds. New event requests are individually bounded. Creation needs real source access and writable durable storage; existing public verification does not. The QUNORIN rename is prepared for Preview verification; the pre-rename production release remains in place until the separately authorized domain migration. Configuration and external-service validation requirements are in [Backend](docs/quantum-server.md).
 
-See [Protocol](PROTOCOL.md), [exact protocol parameters](docs/quantum-protocol.md), [Identity](docs/identity.md) and [Solana integration](docs/quantum-wallet.md).
+See [brand and domain migration](docs/qunorin-migration.md), [Protocol](PROTOCOL.md), [exact protocol parameters](docs/quantum-protocol.md), [Identity](docs/identity.md) and [Solana integration](docs/quantum-wallet.md).
