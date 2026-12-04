@@ -126,6 +126,21 @@ test('unconfigured registry and storage outage expose actual 503 without in-memo
   assert.equal((await broken.handle({ op: 'archive', query: { id: `milono:${'00'.repeat(32)}` } })).status, 503);
 });
 
+test('health distinguishes a configured outage and recovery while keeping exception content private', async () => {
+  const marker = 'DO_NOT_EXPOSE_FIXTURE'; let online = true;
+  const fail = () => { throw Object.assign(new Error(marker), { reasonCode: marker }); };
+  const service = createService({ store: { available: true, ping: async () => online ? true : fail(), get: async () => online ? null : fail() } });
+  assert.equal((await service.handle({ op: 'health' })).body.registry.reason_code, 'REGISTRY_AVAILABLE');
+  online = false;
+  const health = await service.handle({ op: 'health' });
+  assert.equal(health.body.registry.available, false); assert.equal(health.body.registry.reason_code, 'REGISTRY_UNREACHABLE');
+  const archive = await service.handle({ op: 'archive', query: { id: `milono:${'00'.repeat(32)}` } });
+  assert.equal(archive.status, 503); assert.equal(archive.body.error.reason_code, 'REGISTRY_UNREACHABLE');
+  assert.equal(JSON.stringify({ health, archive }).includes(marker), false);
+  online = true;
+  assert.equal((await service.handle({ op: 'health' })).body.registry.reason_code, 'REGISTRY_AVAILABLE');
+});
+
 test('RPC proxy validates public methods and never accepts arbitrary destination URLs', async () => {
   const calls = []; const service = createService({ rpc: async (...args) => { calls.push(args); return DEVNET_GENESIS_HASH; } });
   assert.equal((await service.handle({ method: 'POST', op: 'rpc', body: { method: 'getGenesisHash', params: [] } })).status, 200);

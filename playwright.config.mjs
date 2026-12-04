@@ -12,7 +12,7 @@ if (process.env.MILONO_TEST_URL && process.env.MILONO_TEST_URL.replace(/\/$/, ''
 process.env.MILONO_QA_SQLITE_PATH ||= join(tmpdir(), `milono-quantum-ui-${randomUUID()}.sqlite`);
 
 export default defineConfig({
-  testDir: './tests', testMatch: ['quantum-ui.spec.mjs'], workers: 1,
+  testDir: './tests', testMatch: ['quantum-ui.spec.mjs','refinement-ui.spec.mjs'], workers: 1,
   fullyParallel: false, timeout: 180000, expect: { timeout: 30000 },
   use: {
     baseURL, headless: true, viewport: { width: 1440, height: 1000 },

@@ -6,3 +6,6 @@ playwright-report/
 !.env.example
 node_modules/
 .git/
+
+# Local task metadata and tooling
+/work/

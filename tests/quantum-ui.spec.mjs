@@ -13,7 +13,7 @@ let qaStore, sourceBatch;
 test.beforeAll(async () => {
   if (!process.env.MILONO_QA_SQLITE_PATH) throw new Error('Missing isolated QA SQLite path.');
   qaStore = await createSQLiteStore(process.env.MILONO_QA_SQLITE_PATH);
-  await mkdir(new URL('../../../outputs/', import.meta.url), { recursive: true });
+  await mkdir(new URL('../../../outputs/refinement-20261204/', import.meta.url), { recursive: true });
   const reference = JSON.parse(await readFile(new URL('../dist/references/reference-a.json', import.meta.url), 'utf8'));
   expect((await verifyArchive(reference)).valid).toBe(true);
   sourceBatch = reference.records[0].payload.data.source;
@@ -91,8 +91,9 @@ async function captureReference(page, view) {
     return false;
   })).toBe(true);
   await page.evaluate(() => scrollTo(0, 0));
-  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/quantum-after-${view}.png`, import.meta.url)) });
-  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/quantum-after-${view}-full.png`, import.meta.url)), fullPage: true });
+  const name = view === 'mobile' ? 'mobile-375' : view;
+  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/refinement-20261204/after-${name}.png`, import.meta.url)) });
+  await page.screenshot({ path: fileURLToPath(new URL(`../../../outputs/refinement-20261204/after-${name}-full.png`, import.meta.url)), fullPage: true });
 }
 async function connect(page) {
   await page.locator('#connect-wallet').click();
@@ -140,16 +141,16 @@ test('reference archive, public-only API, genome/canvas/terminal and rejected ta
   await expect(page.locator('#ledger-strip .ledger-block')).toHaveCount(3);
   expect(await page.locator('#ledger-strip .ledger-block').evaluateAll(cards => cards.every(card => card.getBoundingClientRect().width >= 100))).toBe(true);
   await page.getByRole('button', { name: 'Inspect signed link 0 to 1', exact: true }).click();
-  await expect(page.locator('#transition-current')).toHaveText(publicState.archive.records[1].record_hash);
-  await expect(page.locator('#transition-previous')).toHaveText(publicState.archive.records[0].record_hash);
+  await expect(page.locator('#transition-current')).toHaveAttribute('data-full-value', publicState.archive.records[1].record_hash);
+  await expect(page.locator('#transition-previous')).toHaveAttribute('data-full-value', publicState.archive.records[0].record_hash);
   await page.locator('#body-canvas').scrollIntoViewIfNeeded();
   const before = await page.locator('#body-canvas').evaluate(canvas => canvas.toDataURL());
   await expect.poll(() => page.locator('#body-canvas').evaluate(canvas => canvas.toDataURL())).not.toBe(before);
   await page.locator('#fingerprint-grid .weight-cell').nth(37).click();
   await expect(page.locator('.weight-index')).toHaveText('GENOME[37]');
-  await expect(page.locator('#weight-origin')).toHaveText('HKDF byte 37');
+  await expect(page.locator('#weight-origin')).toHaveText('Node 4 · bytes 32–39');
   await page.locator('[data-trace="sample"]').click();
-  await expect(page.locator('#trace-inspector-data')).toContainText(sourceBatch.sample_bytes);
+  await expect(page.locator(`#trace-inspector-data dd[data-full-value="${sourceBatch.sample_bytes}"]`)).toHaveCount(1);
   await terminal(page, 'inspect identity');
   await expect(page.locator('#terminal-output')).toContainText(publicState.archive.specimen_id);
   const terminalSecret = 'QA-only-DoNotEcho-2026';
@@ -162,7 +163,7 @@ test('reference archive, public-only API, genome/canvas/terminal and rejected ta
   await expect(page.locator('#survival-margin')).toHaveText('Unchanged');
   expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(publicState.archive);
   await page.locator('[data-reference="1"]').click();
-  await expect(page.locator('#live-identity')).not.toHaveText(publicState.archive.specimen_id);
+  await expect(page.locator('#live-identity')).not.toHaveAttribute('data-full-value', publicState.archive.specimen_id);
   await expect(page.locator('#live-signature')).toHaveText('Signature valid');
   expect(errors).toEqual([]);
 });
@@ -178,10 +179,30 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
   const registeredBirth = await request.get('/api/quantum', { params: { op: 'archive', id: genesis.specimen_id } });
   expect(registeredBirth.ok()).toBe(true); expect(await registeredBirth.json()).toEqual(genesis);
   expect((await qaStore.get('specimen', genesis.specimen_id)).archive).toEqual(genesis);
+  // One read-only lookup fails; the next actual signed save must replace that
+  // stale observation with its fresh, independently confirmed registry head.
+  const headLookup = url => url.pathname === '/api/quantum' && url.searchParams.get('op') === 'head' && url.searchParams.get('id') === genesis.specimen_id;
+  const headError = 'QA: registered head temporarily unavailable.';
+  let failedHeadLookups = 0;
+  await page.route(headLookup, async route => {
+    expect(route.request().method()).toBe('GET'); failedHeadLookups++;
+    await route.fulfill({ status:503, contentType:'application/json', body:JSON.stringify({error:{code:'REGISTRY_UNAVAILABLE',message:headError}}) });
+  });
+  try {
+    await page.locator('#check-latest').click();
+    await expect(page.locator('#verification-feedback')).toHaveAttribute('data-phase','error');
+    await expect(page.locator('#verification-feedback')).toContainText(headError);
+    await expect(page.locator('#registry-result')).toHaveAttribute('data-phase','error');
+    await expect(page.locator('#registry-result')).toContainText(headError);
+    expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(genesis);
+    await expect(page.locator('#live-state')).toHaveText('ACTIVE');
+  } finally { await page.unroute(headLookup); }
+  expect(failedHeadLookups).toBe(1);
   await page.locator('#seal-button').click();
   await expect(page.locator('#live-state')).toHaveText('TUN', { timeout: 90000 });
   await expect(page.locator('#live-epoch')).toHaveText('1');
   await expect(page.locator('#registry-result')).toHaveText('Latest registered with MILONO');
+  await expect(page.locator('#registry-result')).not.toHaveAttribute('data-phase','error');
   const sealed = await downloadJSON(page, '#export-archive', testInfo, 'sealed-public-archive.json');
   expect(sealed.value.records.map(record => record.payload.record_type)).toEqual(['GENESIS', 'TUN']);
   expect(sealed.value.records[1].payload.previous_record_hash).toBe(sealed.value.records[0].record_hash);
@@ -191,15 +212,24 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
   expect(backup.value.schema_version).toBe('milono.key-backup.v1');
   expect(backup.text).not.toContain(PASSWORD); expect(backup.text).not.toMatch(/secret_key|private_key/i);
   await page.locator('#lock-key').click(); await expect(page.locator('#key-status')).toContainText('locked');
+  await page.reload();
+  await expect(page.locator('#live-identity')).toHaveAttribute('data-full-value', genesis.specimen_id);
+  await expect(page.locator('#live-state')).toHaveText('TUN');
+  await expect(page.locator('#key-status')).toContainText('locked');
+  await expect(page.locator('#wake-button')).toBeDisabled();
   await page.locator('#archive-file').setInputFiles(sealed.path);
   await expect(page.locator('#operation-status')).toContainText('read-only');
-  await expect(page.locator('#live-view')).toHaveText('Reference / read-only');
+  await expect(page.locator('#live-view')).toHaveText('Public import / read-only');
   await expect(page.locator('#wake-button')).toBeDisabled();
   // Use the actual restoration UI, never a private controller or Worker handle.
   await page.locator('#key-file').setInputFiles(backup.path);
   await expect(page.locator('#action-dialog')).toBeVisible();
   await page.locator('#key-password').fill('incorrect QA passphrase'); await page.locator('#dialog-submit').click();
-  await expect(page.locator('#dialog-feedback')).not.toBeEmpty({ timeout: 90000 });
+  await expect(page.locator('#key-feedback')).toHaveAttribute('data-phase', 'error', { timeout: 90000 });
+  await expect(page.locator('#dialog-feedback')).toContainText('Backup password is incorrect or the authenticated backup is damaged');
+  await expect(page.locator('#key-password')).toBeEnabled();
+  await expect(page.locator('#action-dialog')).toBeVisible();
+  await expect(page.locator('#wake-button')).toBeDisabled();
   expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(sealed.value);
   await page.locator('#key-password').fill(PASSWORD); await page.locator('#dialog-submit').click();
   await expect(page.locator('#action-dialog')).not.toBeVisible({ timeout: 90000 });
@@ -218,8 +248,9 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
   expect((await qaStore.get('specimen', awake.specimen_id)).head.sequence).toBe(2);
   await page.screenshot({ path: testInfo.outputPath('desktop-registered-archive.png'), fullPage: true });
   await page.reload(); await expect(page.locator('#live-signature')).toHaveText('Signature valid');
-  await expect(page.locator('#archive-list button')).toHaveCount(1); await page.locator('#archive-list button').click();
-  await expect(page.locator('#live-identity')).toHaveText(genesis.specimen_id);
+  await expect(page.locator('#archive-list button')).toHaveCount(1);
+  await expect(page.locator('#archive-list button[aria-current="true"]')).toHaveCount(1);
+  await expect(page.locator('#live-identity')).toHaveAttribute('data-full-value', genesis.specimen_id);
   await expect(page.locator('#live-state')).toHaveText('ACTIVE');
   expect(await page.evaluate(() => window.Milono.getArchive())).toEqual(awake);
   await expect(page.locator('#wake-button')).toBeDisabled();
@@ -228,13 +259,13 @@ test('real Worker and SQLite: create, register, seal, export, read-only import, 
 
 test('missing wallet does not claim ownership or register a specimen', async ({ page }) => {
   const errors = captureErrors(page); await ready(page);
-  const referenceId = await page.locator('#live-identity').innerText();
+  const referenceId = await page.locator('#live-identity').getAttribute('data-full-value');
   await page.locator('#create-specimen').click();
   await expect(page.locator('#wallet-dialog')).toBeVisible();
   await expect(page.locator('#wallet-feedback')).toContainText('No compatible Solana wallet');
   await expect(page.locator('#wallet-choices button')).toHaveCount(0);
   await expect(page.locator('#action-dialog')).not.toBeVisible();
-  expect(await page.locator('#live-identity').innerText()).toBe(referenceId); expect(errors).toEqual([]);
+  await expect(page.locator('#live-identity')).toHaveAttribute('data-full-value', referenceId); expect(errors).toEqual([]);
 });
 
 test('wallet connection rejection is visible and leaves the reference archive intact', async ({ page }) => {
@@ -256,7 +287,7 @@ test('rejected ownership preserves an encrypted draft and retries the same birth
   await page.locator('#key-password').fill(PASSWORD); await page.locator('#save-consent').check();
   await page.locator('#dialog-submit').click();
   await expect(page.locator('#dialog-feedback')).toContainText(/reject/i, { timeout: 120000 });
-  await expect(page.locator('#live-state')).toHaveText('DRAFT');
+  await expect(page.locator('#live-state')).toHaveText('Not registered');
   const draft = await page.evaluate(() => window.Milono.getArchive());
   expect(draft.records).toHaveLength(1); expect(draft.ownership_proofs).toHaveLength(0);
   const absent = await request.get('/api/quantum', { params: { op: 'archive', id: draft.specimen_id } });
@@ -293,7 +324,7 @@ test('375px mobile reference remains usable without overflow and honors reduced 
   expect(await page.locator('#body-canvas').evaluate(canvas => canvas.toDataURL())).toBe(reducedFrame);
   await page.locator('#fingerprint-grid .weight-cell').nth(255).click();
   await expect(page.locator('.weight-index')).toHaveText('GENOME[255]');
-  await terminal(page, 'status'); await expect(page.locator('#terminal-output')).toContainText('REFERENCE / READ ONLY');
+  await terminal(page, 'status'); await expect(page.locator('#terminal-output')).toContainText('READ ONLY');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('mobile-375.png'), fullPage: true }); expect(errors).toEqual([]);
 });
